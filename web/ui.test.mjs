@@ -384,8 +384,22 @@ try{
     await until("!byId('road-distance').hidden && roadLine.getLayers().length===2");
     assert.deepEqual(await run("window.roadBody"),{a:{lat:55.8,lng:49.1},b:{lat:55.81,lng:49.11}});
     assert.equal(await run("JSON.stringify(snapshot)"),water,'road calculation does not change the water route');
+    assert.equal(await run("document.querySelector('.water-heading').textContent"),'По воде');
+    assert.equal(await run("document.querySelector('.road-heading').textContent"),'По дорогам');
+    await tap('#road-add',mobile);
+    assert.deepEqual(await run("[...document.querySelectorAll('#road-panel .route-key')].map(e=>e.id)"),['road-a','road-b','road-c','road-add']);
+    const roadColors=()=>run("roadKeys.map(k=>[getComputedStyle(byId('road-'+k).querySelector('.letter')).backgroundColor,roadPins[k]?getComputedStyle(roadPins[k].getElement().querySelector('.map-point')).backgroundColor:null])");
+    const start='rgb(35, 112, 57)', via='rgb(64, 91, 139)', end='rgb(159, 71, 28)';
+    assert.deepEqual(await roadColors(),[[start,start],[via,via],[end,null]]);
+    await run("window.fetch=(url,options)=>{if(url!=='/api/road')return roadNativeFetch(url,options);window.roadCalls++;window.roadBody=JSON.parse(options.body);const vertices=roadBody.points.map(p=>[p.lat,p.lng]);return Promise.resolve(new Response(JSON.stringify({route:vertices,distanceM:3200,points:vertices})))};map.fire('click',{latlng:L.latLng(55.82,49.12)});true");
+    await until("!byId('road-distance').hidden && byId('road-distance').textContent.startsWith('3,2')");
+    assert.deepEqual(await run("window.roadBody"),{points:[{lat:55.8,lng:49.1},{lat:55.81,lng:49.11},{lat:55.82,lng:49.12}]});
+    assert.deepEqual(await roadColors(),[[start,start],[via,via],[end,end]]);
+    assert.equal(await run("window.roadCalls"),2,'one API call per complete road route');
+    assert.equal(await run("JSON.stringify(snapshot)"),water);
+
     await tap('#road-clear',mobile);
-    assert.equal(await run("!roadPoints.a && !roadPoints.b && !roadLine && byId('road-distance').hidden && !!snapshot"),true);
+    assert.equal(await run("!roadPoints.a && !roadPoints.b && !roadPoints.c && roadKeys.length===2 && !roadLine && byId('road-distance').hidden && !!snapshot"),true);
     await tap('#trip-settings',mobile);
     await tap('#road-enabled',mobile);
     await tap('#trip-ok',mobile);

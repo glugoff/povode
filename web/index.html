@@ -29,11 +29,12 @@
   </button>
   <button type="button" id="locate" class="map-control" title="Центрировать карту на мой район" aria-label="Где я" hidden><svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="7" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
   <section class="panel" aria-label="Маршрут">
+    <h2 class="route-heading water-heading">По воде</h2>
     <div class="tabs">
       <button type="button" id="pick-a" class="route-key" aria-label="Точка A" aria-pressed="true"><span class="letter" data-role="start">A</span></button>
       <button type="button" id="pick-b" class="route-key" aria-label="Точка B" aria-pressed="false"><span class="letter" data-role="finish">B</span></button>
       <div id="extra-points"></div>
-      <button type="button" id="add-point" class="route-key" aria-label="Добавить точку маршрута" title="Добавить точку маршрута"><span class="letter"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h8M8 4v8"/></svg></span></button>
+      <button type="button" id="add-point" class="route-key add-route-point" aria-label="Добавить точку маршрута" title="Добавить точку маршрута"><span class="letter"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h8M8 4v8"/></svg></span></button>
       <button type="button" id="clear" title="Очистить маршрут" hidden>Сброс</button>
     </div>
     <div id="result" role="status" hidden><div class="distance-pair"><strong id="distance"></strong><span id="distance-double" class="trip-extra" hidden></span></div><button type="button" id="share" class="map-control" title="Поделиться маршрутом" aria-label="Поделиться маршрутом" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m8 11 8-4m-8 6 8 4" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="2.6" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="6" r="2.6" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="18" r="2.6" stroke="currentColor" stroke-width="1.8"/></svg></button></div>
@@ -46,10 +47,12 @@
       <button type="button" id="trip-reset" title="Отключить дополнительные расчёты" aria-label="Отключить дополнительные расчёты"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
     <section id="road-panel" aria-label="Маршрут по дорогам" hidden>
-      <h2>По дорогам</h2>
+      <h2 class="route-heading road-heading">По дорогам</h2>
       <div class="tabs">
-        <button id="road-a" type="button" class="route-key" aria-label="Дороги: точка A" aria-pressed="false"><span class="letter road-letter">A</span></button>
-        <button id="road-b" type="button" class="route-key" aria-label="Дороги: точка B" aria-pressed="false"><span class="letter road-letter">B</span></button>
+        <button id="road-a" type="button" class="route-key" aria-label="Дороги: точка A" aria-pressed="false"><span class="letter" data-role="start">A</span></button>
+        <button id="road-b" type="button" class="route-key" aria-label="Дороги: точка B" aria-pressed="false"><span class="letter" data-role="finish">B</span></button>
+        <div id="road-extra"></div>
+        <button id="road-add" type="button" class="route-key add-route-point" aria-label="Добавить точку на дороге" title="Добавить точку на дороге"><span class="letter"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h8M8 4v8"/></svg></span></button>
         <button id="road-clear" type="button" hidden>Сброс</button>
       </div>
       <strong id="road-distance" role="status" hidden></strong>
@@ -71,7 +74,7 @@
     <h2>Топливо и время в пути</h2>
     <p>В шестерёнке укажи расход в л/100 км или среднюю скорость в км/ч. Время считается без остановок. «Умножать на 2» покажет удвоенные значения рядом с исходными.</p>
     <h2>По дорогам</h2>
-    <p>Включи автомобильный маршрут в настройках и поставь дорожные точки A и B. Этот замер не заменяет маршрут по воде.</p>
+    <p>Включи автомобильный маршрут в настройках и поставь дорожные точки A и B. «+» добавляет следующие точки. Этот замер не заменяет маршрут по воде.</p>
     <h2>Линейка</h2>
     <p>Нажми линейку справа и поставь несколько точек. Сумма отрезков появится у последней точки. В настройках можно включить расстояние от начала у каждой точки. Водный маршрут останется на карте. Нажми линейку ещё раз, чтобы убрать замер.</p>
     <h2>Как поделиться</h2>

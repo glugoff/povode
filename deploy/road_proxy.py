@@ -35,7 +35,7 @@ def pair(value):
     return [lat, lng]
 
 
-def normalize(data):
+def normalize(data, expected_stops=2):
     route = data['routes'][0]
     distance = route['distance']
     if type(distance) not in (int, float) or not 0 <= distance <= 50_000_000 or not math.isfinite(distance):
@@ -44,7 +44,7 @@ def normalize(data):
     if not 2 <= len(shape) <= 30000:
         raise ValueError('bad geometry size')
     stops = data['waypoints']
-    if len(stops) != 2:
+    if len(stops) != expected_stops:
         raise ValueError('bad stops')
     return {'route': [pair(p) for p in shape], 'distanceM': distance,
             'points': [pair(wp['location']) for wp in stops]}
@@ -86,12 +86,19 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(403, {'error': 'Открой карту на этом сайте.'})
         try:
             n = int(self.headers.get('Content-Length', '0'))
-            if not 1 <= n <= 1024 or self.headers.get_content_type() != 'application/json':
+            if not 1 <= n <= 2048 or self.headers.get_content_type() != 'application/json':
                 raise ValueError('bad request')
             data = json.loads(self.rfile.read(n))
-            if not isinstance(data, dict) or set(data) != {'a', 'b'}:
+            if not isinstance(data, dict):
                 raise ValueError('bad points')
-            query = ';'.join(coords(data[k]) for k in ('a', 'b'))
+            if set(data) == {'a', 'b'}:
+                stops = [data['a'], data['b']]
+            elif set(data) == {'points'} and isinstance(data['points'], list) and 2 <= len(data['points']) <= 26:
+                stops = data['points']
+            else:
+                raise ValueError('bad points')
+            query = ';'.join(coords(stop) for stop in stops)
+            radiuses = ';'.join(['500'] * len(stops))
         except (ValueError, TypeError, UnicodeError, TimeoutError):
             return self.send_json(400, {'error': 'Проверь координаты точек A и B.'})
 
@@ -102,8 +109,8 @@ class Handler(BaseHTTPRequestHandler):
                 last_request = now
         if not permitted:
             return self.send_json(429, {'error': 'Дорожный сервис занят. Попробуй через секунду.'}, 1)
-        req = Request(UPSTREAM + query + '?overview=simplified&geometries=geojson&steps=false&radiuses=500;500&generate_hints=false',
-                      headers={'User-Agent': 'Povode/0.8 (https://povode.duckdns.org/)', 'Referer': ORIGIN + '/'})
+        req = Request(UPSTREAM + query + '?overview=simplified&geometries=geojson&steps=false&radiuses=' + radiuses + '&generate_hints=false',
+                      headers={'User-Agent': 'Povode/0.8.1 (https://povode.duckdns.org/)', 'Referer': ORIGIN + '/'})
         try:
             try:
                 upstream = urlopen(req, timeout=7)
@@ -121,7 +128,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(422, {'error': 'Маршрут по дорогам не найден. Поставь точки ближе к дороге.'})
             if reply.get('code') != 'Ok':
                 raise ValueError('routing failed')
-            result = normalize(reply)
+            result = normalize(reply, len(stops))
         except (URLError, OSError, ValueError, KeyError, TypeError, AttributeError, IndexError, OverflowError):
             return self.send_json(503, {'error': 'Дорожный сервис временно недоступен. Попробуй чуть позже.'})
         self.send_json(200, result)

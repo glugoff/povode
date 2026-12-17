@@ -1,4 +1,5 @@
-type RoadKey='a'|'b';
+type RoadKey=Key;
+let roadKeys:RoadKey[]=['a','b'];
 let roadEnabled=false;
 let roadActive:RoadKey|null=null;
 let roadPoints:Partial<Record<RoadKey,P>>={};
@@ -6,11 +7,34 @@ let roadPins:Partial<Record<RoadKey,any>>={};
 let roadLine:any, roadPending:AbortController|null=null;
 function pickRoad(k:RoadKey|null){
  roadActive=k;
- for(const key of ['a','b'])byId('road-'+key).setAttribute('aria-pressed',String(key===k));
+ for(const key of roadKeys)byId('road-'+key).setAttribute('aria-pressed',String(key===k));
  if(k){
   placingRoutePoint=true;
   byId('road-status').textContent='Укажи на карте дорожную точку '+k.toUpperCase();
  }
+}
+function roadRole(k:RoadKey){return k==='a'?'start':k===roadKeys[roadKeys.length-1]?'finish':'via'}
+function refreshRoadRoles(){
+ for(const k of roadKeys){
+  const role=roadRole(k);
+  const label=byId('road-'+k).querySelector<HTMLElement>('.letter');
+  const pin=roadPins[k]?.getElement()?.querySelector('.map-point');
+  if(label)label.dataset.role=role;
+  if(pin)pin.dataset.role=role;
+ }
+}
+function addRoadPoint(){
+ const k=routeKeys[roadKeys.length];
+ if(!k)return;
+ roadKeys.push(k);
+ const button=document.createElement('button');button.type='button';button.id='road-'+k;button.className='route-key';
+ button.setAttribute('aria-label','Дороги: точка '+k.toUpperCase());
+ const label=document.createElement('span');label.className='letter';label.textContent=k.toUpperCase();button.append(label);
+ button.onclick=()=>pickRoad(k);
+ byId('road-extra').append(button);
+ (byId('road-add') as HTMLButtonElement).disabled=roadKeys.length===routeKeys.length;
+ byId('road-clear').hidden=false;
+ refreshRoadRoles();pickRoad(k);
 }
 function invalidateRoad(){
  roadPending?.abort();roadPending=null;
@@ -20,7 +44,8 @@ function invalidateRoad(){
 function clearRoad(){
  invalidateRoad();
  for(const marker of Object.values(roadPins))map.removeLayer(marker);
- roadPoints={};roadPins={};
+ roadPoints={};roadPins={};roadKeys=['a','b'];
+ byId('road-extra').replaceChildren();(byId('road-add') as HTMLButtonElement).disabled=false;refreshRoadRoles();
  byId('road-clear').hidden=true;
  byId('road-status').textContent='';
 }
@@ -42,7 +67,7 @@ function placeRoad(k:RoadKey,p:P){
  if(roadPins[k])map.removeLayer(roadPins[k]);
  const letter=k.toUpperCase();
  const marker=L.marker([p.lat,p.lng],{draggable:true,autoPan:true,alt:'Дороги: точка '+letter,title:'Дороги: точка '+letter,
-  icon:L.divIcon({className:'div-point',html:'<span class="map-point road-letter">'+letter+'</span>',iconSize:[32,32],iconAnchor:[16,16]})}).addTo(map);
+  icon:L.divIcon({className:'div-point',html:'<span class="map-point" data-role="'+roadRole(k)+'">'+letter+'</span>',iconSize:[32,32],iconAnchor:[16,16]})}).addTo(map);
  roadPins[k]=marker;
  marker.on('dragstart',()=>{invalidateRoad();pickRoad(k)});
  marker.on('dragend',()=>{if(!roadEnabled||roadPins[k]!==marker)return;roadPoints[k]=map.wrapLatLng(marker.getLatLng());advanceRoad(k,false)});
@@ -50,19 +75,22 @@ function placeRoad(k:RoadKey,p:P){
  advanceRoad(k,true);
 }
 function advanceRoad(k:RoadKey,fit:boolean){
- const missing=!roadPoints.a?'a':!roadPoints.b?'b':null;
+ const missing=roadKeys.find(key=>!roadPoints[key]);
  if(missing){pickRoad(missing);return}
  pickRoad(k);placingRoutePoint=false;
  void calculateRoad(fit);
 }
 async function calculateRoad(fit:boolean){
- const {a,b}=roadPoints;if(!a||!b)return;
+ const requestKeys=roadKeys.slice();
+ const points=requestKeys.map(key=>roadPoints[key]);if(points.some(p=>!p))return;
  const current=new AbortController();roadPending=current;
  const status=byId('road-status'), distance=byId('road-distance');
  status.textContent='Считаю расстояние по дорогам…';
  try{
   const precise=(p:P)=>({lat:Number(p.lat.toFixed(6)),lng:Number(p.lng.toFixed(6))});
-  const res=await fetch('/api/road',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({a:precise(a),b:precise(b)}),signal:current.signal});
+  const waypoints=points.map(p=>precise(p!));
+  const body=waypoints.length===2?{a:waypoints[0],b:waypoints[1]}:{points:waypoints};
+  const res=await fetch('/api/road',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:current.signal});
   if(roadPending!==current||!roadEnabled)return;
   const v=await res.json() as {route?:Coord[],distanceM?:number,points?:Coord[],error?:string};
   if(roadPending!==current||!roadEnabled)return;
@@ -71,8 +99,8 @@ async function calculateRoad(fit:boolean){
    L.polyline(v.route,{color:'#fff',weight:8,interactive:false}),
    L.polyline(v.route,{color:'#926015',weight:4,interactive:false})
   ]).addTo(map);
-  if(v.points?.length===2){
-   (['a','b'] as const).forEach((key,i)=>{
+  if(v.points?.length===requestKeys.length){
+   requestKeys.forEach((key,i)=>{
     const [lat,lng]=v.points![i];roadPoints[key]={lat,lng};roadPins[key]?.setLatLng([lat,lng]);
    });
   }
@@ -87,6 +115,7 @@ async function calculateRoad(fit:boolean){
  finally{if(roadPending===current)roadPending=null}
 }
 function bindRoadControls(){
+ byId('road-add').onclick=addRoadPoint;
  byId('road-a').onclick=()=>pickRoad('a');
  byId('road-b').onclick=()=>pickRoad('b');
  byId('road-clear').onclick=()=>{clearRoad();pickRoad('a');byId('road-a').focus({preventScroll:true})};
