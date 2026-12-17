@@ -282,6 +282,11 @@ try{
     await tap('#ruler',mobile);
     assert.equal(await run("rulerButton.getAttribute('aria-pressed')"),'true');
     assert.equal(await run("getComputedStyle(rulerButton).color"),'rgb(116, 54, 163)');
+    if(mobile){
+     const surface=sel=>run("(()=>{const e=document.querySelector("+JSON.stringify(sel)+"),b=getComputedStyle(e),f=getComputedStyle(e,'::before');return [b.backgroundColor,b.boxShadow,b.borderTopWidth,f.backgroundColor,f.borderRadius]})()");
+     assert.deepEqual(await surface('#ruler'),['rgba(0, 0, 0, 0)','none','0px','rgb(241, 229, 250)','8px']);
+     assert.deepEqual(await surface('#trip-settings'),['rgba(0, 0, 0, 0)','none','0px','rgb(213, 239, 235)','8px']);
+    }
     const mapTap=async(x,y)=>{
      if(mobile){
       await rpc('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
@@ -336,6 +341,15 @@ try{
     assert.equal(await run("document.querySelector('#share-link').value"),shared);
     await tap('#link-dialog button',mobile);
     await until("!document.querySelector('#link-dialog').open");
+    await tap('#trip-settings',mobile);
+    await tap('#trip-reset-draft',mobile);
+    assert.equal(await run("!fuelOn.checked && !timeOn.checked && !tripDouble.checked && !rulerEachInput.checked && !fuelRate.value && !speed.value"),true);
+    await tap('#trip-dialog .about-close',mobile);
+    assert.equal(await run("rulerEach && appliedDouble && appliedTrip.fuel.enabled && appliedTrip.speed.enabled"),true,'reset draft is discarded without OK');
+    await tap('#trip-settings',mobile);
+    await tap('#trip-reset-draft',mobile);
+    await tap('#trip-ok',mobile);
+    assert.equal(await run("!rulerEach && !appliedDouble && !appliedTrip.fuel.enabled && !appliedTrip.speed.enabled && !!snapshot && rulerPoints.length===3 && document.querySelectorAll('.ruler-total').length===1"),true,'reset preserves both geometries and restores default options');
     await tap('#ruler',mobile);
     assert.equal(await run("!rulerActive && rulerPoints.length===0 && !document.querySelector('.ruler-total') && !!snapshot"),true);
     assert.equal(await run("rulerLayer.getLayers().length"),0);
@@ -359,7 +373,7 @@ try{
     await run("point('a',{lat:55.77,lng:49.02});point('b',{lat:55.79,lng:49.08});window.legs=[];window.realFetch=window.fetch;window.fetch=(url,options)=>{const u=new URL(url,location.href);if(u.pathname!=='/api/route')return realFetch(url,options);const q=u.searchParams;const coords=['alat','alon','blat','blon'].map(k=>Number(q.get(k)));legs.push(coords);return Promise.resolve(new Response(JSON.stringify({Route:[coords.slice(0,2),coords.slice(2)],DistanceM:1250,Locks:['test']})))};route()");
     assert.equal(await run("snapshot.distanceM"),1250);
     const colors=()=>run("keys.map(k=>[getComputedStyle(byId('pick-'+k).querySelector('.letter')).backgroundColor,pins[k]?getComputedStyle(pins[k].getElement().querySelector('.map-point')).backgroundColor:null])");
-    const startColor='rgb(4, 98, 108)', endColor='rgb(159, 71, 28)', viaColor='rgb(64, 91, 139)';
+    const startColor='rgb(35, 112, 57)', endColor='rgb(159, 71, 28)', viaColor='rgb(64, 91, 139)';
     assert.deepEqual(await colors(),[[startColor,startColor],[endColor,endColor]]);
     await tap('#ruler',mobile);
     await run("addRulerPoint({lat:55.8,lng:49.05});addRulerPoint({lat:55.81,lng:49.06});window.legs=[]");

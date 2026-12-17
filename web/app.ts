@@ -320,6 +320,11 @@ for(const {toggle,input} of Object.values(tripFields)){
   input.focus();
  });
 }
+byId('trip-reset-draft').onclick=()=>{
+ tripDouble.checked=false;rulerEachInput.checked=false;
+ for(const {toggle,input} of Object.values(tripFields)){toggle.checked=false;input.value=''}
+ reviewTripDraft();
+};
 byId('trip-apply').addEventListener('submit',event=>{
  const invalid=reviewTripDraft(true);
  if(invalid){event.preventDefault();invalid.focus();return}
