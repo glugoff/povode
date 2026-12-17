@@ -85,6 +85,16 @@ function selectPoint(k:Key){
  placingRoutePoint=true;
  pick(k);statusEl.textContent='Укажи точку '+k.toUpperCase()+' на карте';
 }
+function pointRole(k:Key){return k==='a'?'start':k===keys[keys.length-1]?'finish':'via'}
+function refreshPointRoles(){
+ for(const k of keys){
+  const role=pointRole(k);
+  const letter=byId('pick-'+k).querySelector<HTMLElement>('.letter');
+  const pin=pins[k]?.getElement()?.querySelector('.map-point');
+  if(letter)letter.dataset.role=role;
+  if(pin)pin.dataset.role=role;
+ }
+}
 function appendPoint(){
  const k=routeKeys[keys.length];
  if(!k)return;
@@ -95,7 +105,7 @@ function appendPoint(){
  const letter=document.createElement('span');
  letter.className='letter '+k;letter.textContent=k.toUpperCase();button.append(letter);
  button.onclick=()=>selectPoint(k);
- extraButtons.append(button);
+ extraButtons.append(button);refreshPointRoles();
  addButton.disabled=keys.length===routeKeys.length;
  clearButton.hidden=false;
  return k;
@@ -115,7 +125,7 @@ function point(k:Key,p:P){
  if(pins[k])map.removeLayer(pins[k]);
  points[k]=p;delete dragState[k];
  const name=k.toUpperCase();
- pins[k]=L.marker([p.lat,p.lng],{title:'Перетащи точку '+name,alt:'Точка '+name,draggable:true,autoPan:true,icon:L.divIcon({className:'div-point',html:'<span class="map-point '+k+'">'+name+'</span>',iconSize:[32,32],iconAnchor:[16,16]})}).addTo(map)
+ pins[k]=L.marker([p.lat,p.lng],{title:'Перетащи точку '+name,alt:'Точка '+name,draggable:true,autoPan:true,icon:L.divIcon({className:'div-point',html:'<span class="map-point" data-role="'+pointRole(k)+'">'+name+'</span>',iconSize:[32,32],iconAnchor:[16,16]})}).addTo(map)
  pins[k].on('dragstart',()=>{
   dragState[k]='checking';
   pending?.abort();pending=null;resetSnapshot();removeLine();result.hidden=true;warn('');
@@ -153,7 +163,7 @@ function clear(){
  pending?.abort();pending=null;resetSnapshot();removeLine();result.hidden=true;warn('');
  for(const k of keys)if(pins[k])map.removeLayer(pins[k]);
  pins={};points={a:null,b:null};keys=['a','b'];extraButtons.replaceChildren();
- addButton.disabled=false;clearButton.hidden=true;
+ addButton.disabled=false;clearButton.hidden=true;refreshPointRoles();
  dragState={};placingRoutePoint=false;pick('a');statusEl.textContent=''
 }
 async function route(fit=true,keepPins=false){

@@ -358,11 +358,15 @@ try{
     assert.deepEqual(await run("[...document.querySelectorAll('.route-key')].map(e=>e.id==='add-point'?'+':e.textContent)"),['A','B','+']);
     await run("point('a',{lat:55.77,lng:49.02});point('b',{lat:55.79,lng:49.08});window.legs=[];window.realFetch=window.fetch;window.fetch=(url,options)=>{const u=new URL(url,location.href);if(u.pathname!=='/api/route')return realFetch(url,options);const q=u.searchParams;const coords=['alat','alon','blat','blon'].map(k=>Number(q.get(k)));legs.push(coords);return Promise.resolve(new Response(JSON.stringify({Route:[coords.slice(0,2),coords.slice(2)],DistanceM:1250,Locks:['test']})))};route()");
     assert.equal(await run("snapshot.distanceM"),1250);
+    const colors=()=>run("keys.map(k=>[getComputedStyle(byId('pick-'+k).querySelector('.letter')).backgroundColor,pins[k]?getComputedStyle(pins[k].getElement().querySelector('.map-point')).backgroundColor:null])");
+    const startColor='rgb(4, 98, 108)', endColor='rgb(159, 71, 28)', viaColor='rgb(64, 91, 139)';
+    assert.deepEqual(await colors(),[[startColor,startColor],[endColor,endColor]]);
     await tap('#ruler',mobile);
     await run("addRulerPoint({lat:55.8,lng:49.05});addRulerPoint({lat:55.81,lng:49.06});window.legs=[]");
     await tap('#add-point',mobile);
     assert.deepEqual(await run("[...document.querySelectorAll('.route-key')].map(e=>e.id==='add-point'?'+':e.textContent)"),['A','B','C','+']);
     assert.equal(await run("byId('pick-c').getAttribute('aria-pressed')"),'true');
+    assert.deepEqual(await colors(),[[startColor,startColor],[viaColor,viaColor],[endColor,null]]);
     await run("map.fire('click',{latlng:L.latLng(55.85,49.12)});true");
     await until("snapshot?.distanceM===2500");
     assert.deepEqual(await run("legs"),[[55.77,49.02,55.79,49.08],[55.79,49.08,55.85,49.12]]);
@@ -371,6 +375,8 @@ try{
     await run("map.fire('click',{latlng:L.latLng(55.9,49.17)});true");
     await until("snapshot?.distanceM===3750");
     assert.equal(await run("pins.d.getElement().textContent"),'D');
+    const fourColors=[[startColor,startColor],[viaColor,viaColor],[viaColor,viaColor],[endColor,endColor]];
+    assert.deepEqual(await colors(),fourColors);
     assert.deepEqual(await run("[...document.querySelectorAll('.route-key')].map(e=>e.id)"),['pick-a','pick-b','pick-c','pick-d','add-point']);
     assert.equal(await run("(()=>{const b=byId('add-point').getBoundingClientRect(),p=byId('add-point').querySelector('path').getBoundingClientRect();return Math.abs(b.left+b.width/2-p.left-p.width/2)<.1&&Math.abs(b.top+b.height/2-p.top-p.height/2)<.1})()"),true,'the plus strokes are centered in the button');
     assert.deepEqual(await run("snapshot.via"),[[55.79,49.08],[55.85,49.12]]);
@@ -386,6 +392,7 @@ try{
     await until("location.href==='about:blank'");
     await rpc('Page.navigate',{url});
     await until("typeof snapshot!=='undefined' && snapshot?.distanceM===3750");
+    assert.deepEqual(await colors(),fourColors);
     assert.deepEqual(await run("keys.map(k=>[k,points[k].lat,points[k].lng])"),[['a',55.77,49.02],['b',55.79,49.08],['c',55.85,49.12],['d',55.9,49.17]]);
     assert.equal(routeGets,0,'restoring intermediate stops does not reroute');
     assert.equal(await run("rulerPoints.length"),2);

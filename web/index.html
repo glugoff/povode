@@ -30,8 +30,8 @@
   <button type="button" id="locate" class="map-control" title="Центрировать карту на мой район" aria-label="Где я" hidden><svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="7" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
   <section class="panel" aria-label="Маршрут">
     <div class="tabs">
-      <button type="button" id="pick-a" class="route-key" aria-label="Точка A" aria-pressed="true"><span class="letter a">A</span></button>
-      <button type="button" id="pick-b" class="route-key" aria-label="Точка B" aria-pressed="false"><span class="letter b">B</span></button>
+      <button type="button" id="pick-a" class="route-key" aria-label="Точка A" aria-pressed="true"><span class="letter" data-role="start">A</span></button>
+      <button type="button" id="pick-b" class="route-key" aria-label="Точка B" aria-pressed="false"><span class="letter" data-role="finish">B</span></button>
       <div id="extra-points"></div>
       <button type="button" id="add-point" class="route-key" aria-label="Добавить точку маршрута" title="Добавить точку маршрута"><span class="letter"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h8M8 4v8"/></svg></span></button>
       <button type="button" id="clear" title="Очистить маршрут" hidden>Сброс</button>
