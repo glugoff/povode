@@ -279,11 +279,13 @@ function validateTripFields(fields:typeof tripFields,hintId:string,submitting:bo
 }
 function reviewTripDraft(submitting=false){
  const water=validateTripFields(tripFields,'trip-hint',submitting);
- const road=validateTripFields(roadTripFields,'road-trip-hint',submitting);
+ byId('road-options').hidden=!roadEnabledInput.checked;
+ const road=roadEnabledInput.checked?validateTripFields(roadTripFields,'road-trip-hint',submitting):undefined;
  let badPrice:HTMLInputElement|undefined;
  for(const [input,toggle] of fuelPrices){
-  input.disabled=!toggle.checked;
-  const bad=toggle.checked&&input.value.trim()!==''&&positiveDecimal(input.value)===null;
+  const enabled=toggle.checked&&(input.id==='trip-fuel-price'||roadEnabledInput.checked);
+  input.disabled=!enabled;
+  const bad=enabled&&input.value.trim()!==''&&positiveDecimal(input.value)===null;
   if(bad){
    input.setAttribute('aria-invalid','true');
    badPrice??=input;
@@ -374,20 +376,25 @@ function updateTrip(){
  tripButton.dataset.active=String(roadEnabled||rulerEach||appliedDouble||appliedTrip.fuel.enabled||appliedTrip.speed.enabled);
  renderTrip('',snapshot?.distanceM??null,appliedTrip,appliedDouble,appliedFuelPrice);
  renderTrip('road-',roadEnabled?roadMeters:null,appliedRoadTrip,appliedRoadDouble,appliedRoadFuelPrice);
+ byId('road-share').hidden=!roadEnabled||roadMeters===null||snapshot!==null;
  syncRouteOverview();
 }
 tripButton.onclick=()=>{resetTripDraft();tripDialog.showModal();byId('trip-scroll').scrollTop=0;tripButton.setAttribute('aria-expanded','true')};
 tripDialog.addEventListener('close',()=>{if(tripDialog.open)return;resetTripDraft();tripButton.setAttribute('aria-expanded','false');tripButton.focus({preventScroll:true})});
+roadEnabledInput.addEventListener('change',()=>reviewTripDraft());
 for(const {toggle} of allTripFields)toggle.addEventListener('change',()=>reviewTripDraft());
 for(const {toggle,input} of [...allTripFields,...fuelPrices.map(([input,toggle])=>({input,toggle}))]){
  input.addEventListener('input',()=>reviewTripDraft());
  input.closest('label')!.addEventListener('click',event=>{
-  if(toggle.checked)return;
-  // While disabled, the input passes taps through to its label.
-  event.preventDefault();
-  toggle.checked=true;
+  if(toggle.checked&&event.target!==input)return;
+  // Disabled inputs pass taps through to their label. Enable the option first.
+  if(!toggle.checked){event.preventDefault();toggle.checked=true}
+  const defaultValue=input.placeholder.match(/[0-9]+(?:[,.][0-9]+)?/)?.[0];
+  const filled=!input.value.trim()&&!!defaultValue;
+  if(filled)input.value=defaultValue!;
   reviewTripDraft();
   input.focus();
+  if(filled)input.select();
  });
 }
 byId('trip-reset-draft').onclick=()=>{
@@ -463,40 +470,57 @@ async function saveLink(s:Snapshot){
 const linkDialog=byId('link-dialog') as HTMLDialogElement;
 const linkField=byId('share-link') as HTMLInputElement;
 linkField.onclick=()=>linkField.select();
-linkDialog.addEventListener('close',()=>byId('share').focus({preventScroll:true}));
+let shareTrigger=byId('share');
+linkDialog.addEventListener('close',()=>shareTrigger.focus({preventScroll:true}));
+function writeTripParams(params:URLSearchParams,preferences:TripPreferences,price:string,double:boolean,prefix=''){
+ const keyFor=(key:string)=>prefix?prefix+key[0].toUpperCase()+key.slice(1):key;
+ for(const key of tripKeys){
+  const {enabled,value}=preferences[key];
+  if(enabled&&positiveDecimal(value)!==null)params.set(keyFor(key),value.replace(',','.'));
+ }
+ if(params.has(keyFor('fuel'))&&positiveDecimal(price)!==null)params.set(keyFor('fuelPrice'),price.replace(',','.'));
+ if(double)params.set(keyFor('double'),'1');
+}
 function tripLinkParams(){
  const params=new URLSearchParams();
- for(const key of tripKeys){
-  const {enabled,value}=appliedTrip[key];
-  if(enabled&&positiveDecimal(value)!==null)params.set(key,value.replace(',','.'));
+ writeTripParams(params,appliedTrip,appliedFuelPrice,appliedDouble);
+ if(roadEnabled){
+  params.set('roads','1');
+  writeTripParams(params,appliedRoadTrip,appliedRoadFuelPrice,appliedRoadDouble,'road');
+  const stops=roadKeys.map(key=>roadPoints[key]);
+  if(roadMeters!==null&&stops.every(p=>p))params.set('roadVia',stops.map(p=>[p!.lat,p!.lng].map(x=>Number(x.toFixed(5))).join(',')).join(';'));
  }
- if(params.has('fuel')&&positiveDecimal(appliedFuelPrice)!==null)params.set('fuelPrice',appliedFuelPrice.replace(',','.'));
- if(appliedDouble)params.set('double','1');
  return params;
 }
 function restoreTripParams(params:URLSearchParams){
+ const decode=(prefix:string,preferences:TripPreferences)=>{
+  const keyFor=(key:string)=>prefix?prefix+key[0].toUpperCase()+key.slice(1):key;
+  for(const key of tripKeys){
+   const value=params.get(keyFor(key))??'';
+   const enabled=positiveDecimal(value)!==null;
+   preferences[key]={enabled,value:enabled?value.trim().replace('.',','):''};
+  }
+  const price=params.get(keyFor('fuelPrice'))??'';
+  return preferences.fuel.enabled&&positiveDecimal(price)!==null?price.trim().replace('.',','):'';
+ };
  appliedDouble=params.get('double')==='1';
+ appliedRoadDouble=params.get('roads')==='1'&&params.get('roadDouble')==='1';
  rulerEach=params.get('rulerEach')==='1';
- for(const key of tripKeys){
-  const value=params.get(key)??'';
-  const enabled=positiveDecimal(value)!==null;
-  appliedTrip[key]={enabled,value:enabled?value.trim().replace('.',','):''};
- }
- const price=params.get('fuelPrice')??'';
- appliedFuelPrice=appliedTrip.fuel.enabled&&positiveDecimal(price)!==null?price.trim().replace('.',','):'';
- if(!tripDialog.open)resetTripDraft();
+ appliedFuelPrice=decode('',appliedTrip);
+ if(params.get('roads')==='1')appliedRoadFuelPrice=decode('road',appliedRoadTrip);
 }
-async function copyShare(){
- const s=snapshot;if(!s||sending)return;
- sending=true;byId('share').setAttribute('aria-busy','true');
- // Capture these settings at the click; the server only stores the route.
+async function copyShare(trigger:HTMLElement){
+ const s=snapshot;
+ if((!s&&roadMeters===null)||sending)return;
+ const currentRoad=roadLine;
+ const stillCurrent=()=>snapshot===s&&roadLine===currentRoad;
+ sending=true;shareTrigger=trigger;trigger.setAttribute('aria-busy','true');
  const trip=tripLinkParams();
- if(s.via?.length)trip.set('via',s.via.map(p=>p.map(x=>Number(x.toFixed(5))).join(',')).join(';'));
- if(rulerPoints.length){
-  trip.set('line',rulerPoints.map(p=>p.join(',')).join(';'));
-  if(rulerEach)trip.set('rulerEach','1');
- }
- const link=saveLink(s).then(base=>{
+ if(s?.via?.length)trip.set('via',s.via.map(p=>p.map(x=>Number(x.toFixed(5))).join(',')).join(';'));
+ if(rulerPoints.length)trip.set('line',rulerPoints.map(p=>p.join(',')).join(';'));
+ else if(rulerActive)trip.set('ruler','1');
+ if(rulerEach)trip.set('rulerEach','1');
+ const link=(s?saveLink(s):Promise.resolve(new URL('/',location.origin).href)).then(base=>{
   const url=new URL(base);
   const params=new URLSearchParams(url.hash.slice(1));
   trip.forEach((value,key)=>params.set(key,value));
@@ -509,7 +533,7 @@ async function copyShare(){
  if(navigator.clipboard?.write&&typeof ClipboardItem!=='undefined'){
   try{
    const data=link.then(url=>{
-    if(snapshot!==s)throw new Error('Route changed');
+    if(!stillCurrent())throw new Error('Route changed');
     return new Blob([url],{type:'text/plain'});
    });
    data.catch(()=>{}); // A permission denial can occur before data is consumed.
@@ -517,25 +541,28 @@ async function copyShare(){
   }catch{copied=Promise.resolve(false)}
  }else{
   copied=link.then(async url=>{
-   if(snapshot!==s||!navigator.clipboard?.writeText)return false;
+   if(!stillCurrent()||!navigator.clipboard?.writeText)return false;
    await navigator.clipboard.writeText(url);return true;
   }).catch(()=>false);
  }
  try{
   const url=await link;
   const didCopy=await copied;
-  if(snapshot!==s)return;
+  if(!stillCurrent())return;
   if(didCopy){shareToast('Ссылка скопирована');return}
   linkField.value=url;
   linkDialog.showModal();linkField.focus();linkField.select();
- }catch(e){if(snapshot===s)shareToast(e instanceof Error?e.message:'Не удалось сохранить ссылку.')}
- finally{sending=false;byId('share').removeAttribute('aria-busy')}
+ }catch(e){if(stillCurrent())shareToast(e instanceof Error?e.message:'Не удалось сохранить ссылку.')}
+ finally{sending=false;trigger.removeAttribute('aria-busy')}
 }
-byId('share').onclick=()=>void copyShare();
+for(const id of ['share','road-share']){const button=byId(id);button.onclick=()=>void copyShare(button)}
 
 async function openShared(){
- if(!location.hash.startsWith('#r='))return;
  const params=new URLSearchParams(location.hash.slice(1));
+ if(!params.has('r')){
+  if(params.get('roads')==='1')restoreMapOptions(params);
+  return;
+ }
  const id=params.get('r');
  if(!id||!idPattern.test(id)){statusEl.textContent='Некорректная ссылка на маршрут.';return}
  const current=new AbortController();pending=current;statusEl.textContent='Открываю сохранённый маршрут…';
@@ -550,14 +577,31 @@ async function openShared(){
   for(let i=2;i<stops.length;i++)appendPoint();
   stops.forEach(([lat,lng],i)=>point(keys[i],{lat,lng}));
   pick(keys[keys.length-1]);
-  restoreTripParams(params);
-  rulerPoints=readRuler(params.get('line'));
-  if(rulerPoints.length){setRuler(true);drawRuler()}
+  restoreMapOptions(params);
   drawSnapshot(s);savedLink=new URL('/#r='+id,location.origin).href;
   if(s.locks.length)warn('Через шлюз: '+s.locks.join(', ')+'. Доступность не проверяется.');
   fitRoute();
  }catch(e){if(pending===current&&!current.signal.aborted)statusEl.textContent=e instanceof Error?e.message:'Не удалось открыть маршрут.'}
  finally{if(pending===current)pending=null}
+}
+function restoreMapOptions(params:URLSearchParams){
+ restoreTripParams(params);
+ if(params.get('roads')==='1'){
+  setRoadEnabled(true);
+  const stops=readRuler(params.get('roadVia'));
+  if(stops.length>=2&&stops.length<=routeKeys.length){
+   // Create all letter controls before placing the points, then route once.
+   for(let i=2;i<stops.length;i++)addRoadPoint();
+   stops.forEach(([lat,lng],i)=>placeRoad(roadKeys[i],{lat,lng}));
+  }else{
+   pickRoad(null);placingRoutePoint=false;
+   byId('road-status').textContent='';
+  }
+ }
+ if(!tripDialog.open)resetTripDraft();
+ rulerPoints=readRuler(params.get('line'));
+ if(rulerPoints.length||params.get('ruler')==='1'){setRuler(true);drawRuler()}
+ updateTrip();
 }
 bindRoadControls();
 void openShared();

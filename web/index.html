@@ -67,7 +67,7 @@
         <button id="road-add" type="button" class="route-key add-route-point" aria-label="Добавить точку на дороге" title="Добавить точку на дороге"><span class="letter"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h8M8 4v8"/></svg></span></button>
         <button id="road-clear" type="button" hidden>Сброс</button>
       </div>
-      <div class="distance-pair" role="status"><strong id="road-distance" hidden></strong><span id="road-distance-double" class="trip-extra" hidden></span></div>
+      <div id="road-result"><div class="distance-pair" role="status"><strong id="road-distance" hidden></strong><span id="road-distance-double" class="trip-extra" hidden></span></div><button type="button" id="road-share" class="map-control" title="Поделиться дорожным маршрутом" aria-label="Поделиться дорожным маршрутом" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m8 11 8-4m-8 6 8 4" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="2.6" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="6" r="2.6" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="18" r="2.6" stroke="currentColor" stroke-width="1.8"/></svg></button></div>
       <div id="road-trip-summary" hidden>
         <div class="trip-result-values" role="status">
           <div id="road-trip-fuel-row" hidden><span class="trip-label">Топливо</span><div class="trip-pair"><strong id="road-trip-fuel-value"></strong><span id="road-trip-fuel-double" class="trip-extra" hidden></span></div></div>
@@ -95,7 +95,7 @@
     <h2>Топливо и время в пути</h2>
     <p>В настройках укажи расход, цену за литр или среднюю скорость. Время считается без остановок. Опция ×2 показывает итог туда-обратно.</p>
     <h2>По дорогам</h2>
-    <p>Включи автомобильный маршрут в настройках и поставь дорожные точки A и B. «+» добавляет следующие точки. Расход и скорость для дорог задаются отдельно. Этот замер не заменяет маршрут по воде.</p>
+    <p>Включи автомобильный маршрут в настройках и поставь дорожные точки A и B. «+» добавляет следующие точки. Расход и скорость для дорог задаются отдельно. Ссылка сохраняет точки и настройки, а дорожный маршрут пересчитывается при открытии. Этот замер не заменяет маршрут по воде.</p>
     <h2>Линейка</h2>
     <p>Нажми линейку справа и поставь несколько точек. Сумма отрезков появится у последней точки. В настройках можно включить расстояние от начала у каждой точки. Водный маршрут останется на карте. Нажми линейку ещё раз, чтобы убрать замер.</p>
     <h2>Как поделиться</h2>
@@ -124,14 +124,16 @@
     </fieldset>
     <fieldset class="trip-group"><legend>По дорогам</legend>
       <label class="trip-toggle"><input id="road-enabled" type="checkbox"> Включить автомобильный маршрут</label>
+      <div id="road-options" hidden>
       <p class="trip-note">Для расчёта точки отправляются в <a href="https://routing.openstreetmap.de/about.html">OSRM / FOSSGIS</a>. Сервис может сохранять запросы в журнале.</p>
       <label class="trip-toggle"><input id="road-fuel-on" type="checkbox"> Расход топлива</label>
-      <label class="trip-field" for="road-fuel-rate"><span>Литров на 100 км</span><input id="road-fuel-rate" type="text" inputmode="decimal" maxlength="12" placeholder="Например, 8" disabled></label>
+      <label class="trip-field" for="road-fuel-rate"><span>Литров на 100 км</span><input id="road-fuel-rate" type="text" inputmode="decimal" maxlength="12" placeholder="Например, 10" disabled></label>
       <label class="trip-field" for="road-trip-fuel-price"><span>Цена за литр, ₽ (необязательно)</span><input id="road-trip-fuel-price" type="text" inputmode="decimal" maxlength="12" placeholder="Например, 65" disabled></label>
       <label class="trip-toggle"><input id="road-time-on" type="checkbox"> Время в пути</label>
       <label class="trip-field" for="road-speed"><span>Средняя скорость, км/ч</span><input id="road-speed" type="text" inputmode="decimal" maxlength="12" placeholder="Например, 60" disabled></label>
       <label class="trip-toggle"><input id="road-double" type="checkbox"> Умножать на 2</label>
       <p id="road-trip-hint" class="trip-validation" role="status" hidden></p>
+      </div>
     </fieldset>
     <fieldset class="trip-group"><legend>Линейка</legend>
       <label class="trip-toggle"><input id="ruler-each" type="checkbox"> Расстояние для каждой точки</label>

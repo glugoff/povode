@@ -154,3 +154,8 @@
 
 .fuel-cost:not([hidden]){margin-top:5px}
 .fuel-cost:not([hidden]) + :is(#trip-time-row,#road-trip-time-row):not([hidden]){margin-top:5px}
+
+#road-result{display:flex;align-items:center;gap:6px}
+#road-share{margin-left:auto;flex:none;background:#f0f6f4;box-shadow:none}
+#road-share:hover{background:#d5efeb}
+#road-share[aria-busy=true]{opacity:.55}

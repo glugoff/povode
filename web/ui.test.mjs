@@ -23,6 +23,11 @@ const testServer=createServer(async(req,res)=>{
    Route:[[55.7865763,48.9850545],[55.7865178,49.0273284]],DistanceM:2640,Source:'Водный атлас OSM',GridM:0,SnappedA:316,SnappedB:25
   }));return;
  }
+ if(pathname==='/api/road'&&req.method==='POST'){
+  let body='';for await(const chunk of req)body+=chunk;
+  const data=JSON.parse(body), points=(data.points??[data.a,data.b]).map(p=>[p.lat,p.lng]);
+  res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({route:points,distanceM:3200,points}));return;
+ }
  if(pathname==='/api/shared'&&req.method==='POST'){
   let body='';for await(const chunk of req)body+=chunk;
   testSnapshot=JSON.parse(body);
@@ -138,7 +143,11 @@ try{
    await tap('#trip-settings',mobile);
    await until("tripDialog.open && tripButton.getAttribute('aria-expanded')==='true'");
    assert.equal(await run("(()=>{const r=tripDialog.getBoundingClientRect();return r.x>=0&&r.y>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()"),true);
+   assert.equal(await run("byId('road-options').hidden && !byId('road-fuel-rate').getClientRects().length"),true);
+   await tap('#road-enabled',mobile);
+   assert.equal(await run("!byId('road-options').hidden && !!byId('road-fuel-rate').getClientRects().length"),true);
    assert.equal(await run("(()=>{const body=byId('trip-scroll'), footer=byId('trip-apply'), header=byId('trip-title'), box=tripDialog.getBoundingClientRect(), h=header.getBoundingClientRect().top, f=footer.getBoundingClientRect().top;body.scrollTop=body.scrollHeight;const scrolled=body.scrollTop>0;const same=h===header.getBoundingClientRect().top&&f===footer.getBoundingClientRect().top;body.scrollTop=0;return scrolled&&same&&getComputedStyle(tripDialog).overflowY==='hidden'&&body.getBoundingClientRect().right<box.right&&footer.getBoundingClientRect().bottom<=box.bottom})()"),true,'scrollbar stays inset, title and actions stay visible');
+   await tap('#road-enabled',mobile);
    assert.equal(await run("fuelRate.disabled && fuelRate.placeholder==='Например, 30' && fuelRate.value==='' && speed.disabled && byId('trip-summary').hidden"),true);
    assert.equal(await run("(()=>{const b=tripDialog.querySelector('.about-close').getBoundingClientRect();const s=tripDialog.querySelector('.about-close svg').getBoundingClientRect();return Math.abs(b.x+b.width/2-s.x-s.width/2)<.5&&Math.abs(b.y+b.height/2-s.y-s.height/2)<.5})()"),true,'close icon is centered');
    for(const [id,toggle] of [['#trip-fuel-rate','#trip-fuel-on'],['#trip-speed','#trip-time-on']]){
@@ -146,6 +155,7 @@ try{
     await tap(id,mobile);
     await until("document.activeElement===document.querySelector("+JSON.stringify(id)+") && document.querySelector("+JSON.stringify(toggle)+").checked");
     assert.equal(await run("tripButton.dataset.active==='false' && tripLinkParams().toString()===''"),true,'tap only enables the draft');
+    assert.equal(await run("document.querySelector("+JSON.stringify(id)+").value"),id==='#trip-fuel-rate'?'30':'20');
     await tap(toggle,mobile);
     assert.equal(await run("document.querySelector("+JSON.stringify(id)+").disabled && !document.querySelector("+JSON.stringify(toggle)+").checked"),true,'checkbox can turn off the setting again');
    }
@@ -404,7 +414,11 @@ try{
     const waterTrip=await run("JSON.stringify([appliedTrip,appliedDouble])");
     assert.equal(await run("byId('road-trip-summary').hidden"),true);
     await tap('#trip-settings',mobile);
-    await tap('#road-fuel-on',mobile);
+    await tap('#road-fuel-rate',mobile);
+    assert.equal(await run("byId('road-fuel-rate').value==='10' && byId('road-fuel-on').checked"),true);
+    await input('road-fuel-rate','9');
+    await tap('#road-fuel-rate',mobile);
+    assert.equal(await run("byId('road-fuel-rate').value"),'9','an existing value is not replaced');
     await input('road-fuel-rate','10');
     await input('road-trip-fuel-price','65');
     await tap('#road-time-on',mobile);
@@ -445,13 +459,55 @@ try{
     assert.equal(await run("window.roadCalls"),2,'one API call per complete road route');
     assert.equal(await run("JSON.stringify(snapshot)"),water);
 
+    if(process.env.UI_SHARE==='1'){
+     await tap('#trip-settings',mobile);
+     await tap('#trip-fuel-rate',mobile);
+     await input('trip-fuel-rate','12');
+     await input('trip-fuel-price','55');
+     if(!await run('tripDouble.checked'))await tap('#trip-double',mobile);
+     await tap('#road-fuel-rate',mobile);
+     await tap('#road-speed',mobile);
+     await tap('#road-double',mobile);
+     await tap('#ruler-each',mobile);
+     await tap('#trip-ok',mobile);
+     await tap('#ruler',mobile);
+     await run("addRulerPoint({lat:55.8,lng:49.1});addRulerPoint({lat:55.81,lng:49.11});true");
+     const copyRoute=async sel=>{
+      await run("window.combinedLink='';Object.defineProperty(navigator,'clipboard',{configurable:true,value:{write:async i=>{window.combinedLink=await (await i[0].getType('text/plain')).text()}}});true");
+      await tap(sel,mobile);
+      await until("!!window.combinedLink");
+      return run("window.combinedLink");
+     };
+     const mixed=await copyRoute('#share');
+     const params=new URLSearchParams(new URL(mixed).hash.slice(1));
+     assert.equal(params.get('roadVia'),'55.8,49.1;55.81,49.11;55.82,49.12');
+     for(const [key,value] of Object.entries({fuel:'12',fuelPrice:'55',double:'1',roads:'1',roadFuel:'10',roadFuelPrice:'65',roadSpeed:'60',roadDouble:'1',rulerEach:'1'}))assert.equal(params.get(key),value,key);
+     await tap('#clear',mobile);
+     assert.equal(await run("!snapshot && !byId('road-share').hidden"),true);
+     const roadOnly=await copyRoute('#road-share');
+     assert.equal(new URLSearchParams(new URL(roadOnly).hash.slice(1)).has('r'),false);
+     for(const shared of [roadOnly,mixed]){
+      await rpc('Page.navigate',{url:'about:blank'});
+      await until("location.href==='about:blank'");
+      await rpc('Page.navigate',{url:shared});
+      await until("typeof roadMeters!=='undefined' && roadMeters===3200");
+      assert.deepEqual(await run("roadKeys"),['a','b','c']);
+      assert.equal(await run("!!snapshot"),shared===mixed);
+      assert.equal(await run("byId('road-trip-cost-double').textContent"),'×2 = 41,6 ₽');
+      assert.equal(await run("rulerActive && rulerEach && rulerPoints.length===2"),true);
+      assert.equal(await run("appliedTrip.fuel.value==='12' && appliedFuelPrice==='55' && appliedDouble"),true);
+     }
+     await tap('#ruler',mobile);
+     await tap('#trip-reset',mobile);
+     await tap('#road-trip-reset',mobile);
+    }
     await tap('#road-clear',mobile);
     assert.equal(await run("!roadPoints.a && !roadPoints.b && !roadPoints.c && roadKeys.length===2 && !roadLine && byId('road-distance').hidden && !!snapshot"),true);
     await tap('#trip-settings',mobile);
     await tap('#road-enabled',mobile);
     await tap('#trip-ok',mobile);
     assert.equal(await run("!roadEnabled && byId('road-panel').hidden && !!snapshot"),true);
-    await run("window.fetch=window.roadNativeFetch;true");
+    await run("if(window.roadNativeFetch)window.fetch=window.roadNativeFetch;true");
    }
    await tap('#clear',mobile);
    assert.equal(await run("!points.a && !points.b && result.hidden && document.querySelector('#share').hidden && document.querySelector('#clear').hidden && location.hash==='' "),true);
