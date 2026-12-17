@@ -321,8 +321,9 @@ function tripDuration(minutes:number){
 function showTripDouble(id:string,value:string|null){
  const el=byId(id);
  el.hidden=value===null;
- el.textContent=value===null?'':'×2 = '+value;
+ el.textContent=value??'';
 }
+function tripRubles(value:number){return value>0&&value<0.01?'< 0,01 ₽':tripNumber.format(value)+' ₽'}
 function renderTrip(prefix:string,meters:number|null,preferences:TripPreferences,double:boolean,priceValue:string){
  const fuel=preferences.fuel.enabled?positiveDecimal(preferences.fuel.value):null;
  const velocity=preferences.speed.enabled?positiveDecimal(preferences.speed.value):null;
@@ -334,9 +335,9 @@ function renderTrip(prefix:string,meters:number|null,preferences:TripPreferences
  const cost=liters!==null&&unitPrice!==null?liters*unitPrice:null;
  const costRow=byId(prefix+'trip-cost-row');
  costRow.hidden=cost===null||!Number.isFinite(cost);
- const rubles=(value:number)=>value>0&&value<0.01?'< 0,01 ₽':tripNumber.format(value)+' ₽';
- if(cost!==null&&!costRow.hidden)byId(prefix+'trip-cost-value').textContent=rubles(cost);
- showTripDouble(prefix+'trip-cost-double',double&&cost!==null&&Number.isFinite(cost*2)?rubles(cost*2):null);
+ const finalCost=cost===null?null:cost*(double?2:1);
+ if(cost!==null&&!costRow.hidden)byId(prefix+'trip-cost-value').textContent=tripRubles(cost);
+ showTripDouble(prefix+'trip-cost-double',double&&cost!==null&&Number.isFinite(cost*2)?tripRubles(cost*2):null);
  const fuelRow=byId(prefix+'trip-fuel-row'), timeRow=byId(prefix+'trip-time-row');
  fuelRow.hidden=liters===null||!Number.isFinite(liters);
  timeRow.hidden=minutes===null||!Number.isFinite(minutes)||minutes>Number.MAX_SAFE_INTEGER;
@@ -345,6 +346,8 @@ function renderTrip(prefix:string,meters:number|null,preferences:TripPreferences
  showTripDouble(prefix+'trip-fuel-double',double&&liters!==null&&Number.isFinite(liters*2)?tripLiters(liters*2):null);
  showTripDouble(prefix+'trip-time-double',double&&minutes!==null&&minutes*2<=Number.MAX_SAFE_INTEGER?tripDuration(minutes*2):null);
  byId(prefix+'trip-summary').hidden=fuelRow.hidden&&timeRow.hidden;
+ byId(prefix+'trip-round').hidden=!double||meters===null;
+ return finalCost!==null&&Number.isFinite(finalCost)?finalCost:null;
 }
 const routePanel=document.querySelector<HTMLElement>('.panel')!;
 const routeDetails=byId('route-details'), routeDetailsToggle=byId('route-details-toggle');
@@ -374,8 +377,19 @@ function syncRouteOverview(){
 }
 function updateTrip(){
  tripButton.dataset.active=String(roadEnabled||rulerEach||appliedDouble||appliedTrip.fuel.enabled||appliedTrip.speed.enabled);
- renderTrip('',snapshot?.distanceM??null,appliedTrip,appliedDouble,appliedFuelPrice);
- renderTrip('road-',roadEnabled?roadMeters:null,appliedRoadTrip,appliedRoadDouble,appliedRoadFuelPrice);
+ const waterCost=renderTrip('',snapshot?.distanceM??null,appliedTrip,appliedDouble,appliedFuelPrice);
+ const roadCost=renderTrip('road-',roadEnabled?roadMeters:null,appliedRoadTrip,appliedRoadDouble,appliedRoadFuelPrice);
+ const total=(waterCost??0)+(roadCost??0);
+ const show=(waterCost!==null||roadCost!==null)&&Number.isFinite(total);
+ const partial=show&&snapshot!==null&&roadEnabled&&roadMeters!==null&&(waterCost===null||roadCost===null);
+ byId('fuel-total').hidden=!show;
+ byId('fuel-total-value').textContent=show?tripRubles(total):'';
+ const note=byId('fuel-total-note');
+ note.hidden=!partial;
+ note.textContent=partial?'Учтено топливо только '+(waterCost===null?'для дорог.':'для воды.'):'';
+ const compactTotal=byId('overview-fuel-total');
+ compactTotal.hidden=!show;
+ compactTotal.textContent=show?(partial?'Топливо ('+(waterCost===null?'дороги':'вода')+') · ':'Топливо · ')+tripRubles(total):'';
  byId('road-share').hidden=!roadEnabled||roadMeters===null||snapshot!==null;
  syncRouteOverview();
 }

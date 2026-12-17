@@ -159,3 +159,25 @@
 #road-share{margin-left:auto;flex:none;background:#f0f6f4;box-shadow:none}
 #road-share:hover{background:#d5efeb}
 #road-share[aria-busy=true]{opacity:.55}
+
+/* Make the numbers used for the trip primary and the one-way values secondary. */
+.route-title{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.trip-round{font-size:11px;color:#38525a}
+.panel{--trip-number-size:17px}
+.panel :is(#distance,#road-distance,.distance-pair>.trip-extra){font-size:20px;font-weight:600}
+.panel .trip-pair>:is(strong,.trip-extra){font-size:var(--trip-number-size);font-weight:550}
+.panel :is(.distance-pair,.trip-pair):has(>.trip-extra:not([hidden]))>:is(#distance,#road-distance,.trip-result-values strong){
+ order:1;font-size:12px;font-weight:400;color:#4b6067
+}
+.panel :is(.distance-pair,.trip-pair):has(>.trip-extra:not([hidden]))>strong::after{content:" в одну сторону"}
+.panel .trip-label{font-size:12px;margin:0}
+.panel :is(#trip-fuel-row,#trip-cost-row,#trip-time-row,#road-trip-fuel-row,#road-trip-cost-row,#road-trip-time-row):not([hidden]){
+ display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);align-items:baseline;gap:6px;margin:0
+}
+.trip-result-values{display:grid;gap:5px}
+.fuel-total{margin-top:9px;padding:8px 10px;border:1px solid #d5e9e4;border-radius:10px;background:#edf6f2}
+.fuel-total:not([hidden]){display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:3px 12px}
+.fuel-total h2,.fuel-total p{margin:0;color:#38525a;font-size:13px;font-weight:500}
+.fuel-total strong{font-size:22px;font-weight:650;color:#12383b;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.fuel-total p{flex-basis:100%;font-size:11px}
+#overview-fuel-total{color:#12383b}

@@ -218,7 +218,7 @@ try{
    const m2=Math.round(minutes*2), h2=Math.floor(m2/60), r2=m2%60;
    const expectedTime2=minutes*2>0&&minutes*2<1?'< 1 мин':h2?number.format(h2)+' ч'+(r2?' '+r2+' мин':''):m2+' мин';
    const doubles=()=>run("['distance-double','trip-fuel-double','trip-time-double'].map(id=>byId(id).hidden?null:byId(id).textContent)");
-   const expectedDoubles=[expectedDistance2,expectedFuel2,expectedTime2].map(value=>'×2 = '+value);
+   const expectedDoubles=[expectedDistance2,expectedFuel2,expectedTime2];
    await tap('#trip-settings',mobile);
    await tap('#trip-double',mobile);
    assert.deepEqual(await doubles(),[null,null,null],'doubling is not applied until OK');
@@ -234,10 +234,9 @@ try{
     const el=byId(id), style=getComputedStyle(el), box=el.getBoundingClientRect();
     return {size:parseFloat(style.fontSize),weight:Number(style.fontWeight),visible:box.width>0&&box.right<=innerWidth};
    })`);
-   const usesMouseSizing=await run("matchMedia('(hover:hover) and (pointer:fine)').matches");
-   const screenNumberSize=usesMouseSizing?26:Math.max(24,Math.min(width*.066,30));
-   assert.ok(typography.every(t=>t.visible&&Math.abs(t.size-screenNumberSize)<.02),'result sizes match, with a smaller desktop size and unchanged mobile sizes');
-   assert.ok(typography.every(t=>t.weight===500),'regular and doubled values have the same weight');
+   assert.ok(typography.every(t=>t.visible),'no value overflows the viewport');
+   for(let i=0;i<3;i++){assert.ok(typography[i+3].size>typography[i].size);assert.ok(typography[i+3].weight>typography[i].weight)}
+   assert.equal(await run("!byId('trip-round').hidden && getComputedStyle(byId('distance')).order==='1'"),true);
    assert.equal(await run("byId('distance').textContent"),baseDistance);
    assert.equal(await run("document.body.scrollWidth <= innerWidth && byId('share').getBoundingClientRect().right<=innerWidth"),true);
    await tap('#trip-settings',mobile);
@@ -360,7 +359,7 @@ try{
     assert.equal(await run("byId('trip-fuel-price').value"),'60,5');
     const fuelCost=meters/1000*12.5/100*60.5;
     assert.equal(await run("byId('trip-cost-value').textContent"),number.format(fuelCost)+' ₽');
-    assert.equal(await run("byId('trip-cost-double').textContent"),'×2 = '+number.format(fuelCost*2)+' ₽');
+    assert.equal(await run("byId('trip-cost-double').textContent"),number.format(fuelCost*2)+' ₽');
     await run("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{write:()=>Promise.reject(new Error('denied'))}})");
     await tap('#share',mobile);
     await until("document.querySelector('#link-dialog').open");
@@ -426,9 +425,11 @@ try{
     await tap('#road-double',mobile);
     await tap('#trip-ok',mobile);
     const roadValues=()=>run("['road-trip-fuel-value','road-trip-time-value','road-distance-double','road-trip-fuel-double','road-trip-time-double'].map(id=>byId(id).textContent)");
-    assert.deepEqual(await roadValues(),['0,17 л','2 мин','×2 = 3,4 км','×2 = 0,34 л','×2 = 3 мин']);
+    assert.deepEqual(await roadValues(),['0,17 л','2 мин','3,4 км','0,34 л','3 мин']);
     assert.equal(await run("byId('road-trip-cost-value').textContent"),'11,05 ₽');
-    assert.equal(await run("byId('road-trip-cost-double').textContent"),'×2 = 22,1 ₽');
+    assert.equal(await run("byId('road-trip-cost-double').textContent"),'22,1 ₽');
+    assert.equal(await run("byId('fuel-total-value').textContent"),'22,1 ₽');
+    assert.equal(await run("byId('fuel-total-note').textContent"),'Учтено топливо только для дорог.');
     assert.equal(await run("byId('trip-cost-row').hidden && appliedFuelPrice===''"),true,'road fuel price stays independent');
     assert.equal(await run("JSON.stringify([appliedTrip,appliedDouble])"),waterTrip);
     assert.equal(await run("window.roadCalls"),1,'changing road estimates does not recalculate the route');
@@ -437,12 +438,12 @@ try{
      assert.equal(await run("byId('overview-road').textContent"),'По дорогам · 3,4 км туда-обратно');
      const compactHeight=await run('routePanel.clientHeight');
      await tap('#route-details-toggle',mobile);
-     assert.equal(await run("routeDetailsToggle.getAttribute('aria-expanded')==='true' && routeDetails.scrollHeight>routeDetails.clientHeight && routePanel.clientHeight<=innerHeight*.48 && routePanel.getBoundingClientRect().right<byId('locate').getBoundingClientRect().left"),true);
+     assert.equal(await run("routeDetailsToggle.getAttribute('aria-expanded')==='true' && getComputedStyle(routeDetails).overflowY==='auto' && routePanel.clientHeight<=innerHeight*.48 && routePanel.getBoundingClientRect().right<byId('locate').getBoundingClientRect().left"),true);
      await tap('#route-details-toggle',mobile);
      assert.equal(await run('routePanel.clientHeight'),compactHeight);
     }
     await tap('#road-trip-reset',mobile);
-    assert.equal(await run("byId('road-trip-summary').hidden && byId('road-distance-double').hidden && !!roadLine && !!snapshot"),true);
+    assert.equal(await run("byId('road-trip-summary').hidden && byId('road-distance-double').hidden && !!roadLine && !!snapshot && byId('fuel-total').hidden"),true);
     assert.equal(await run("JSON.stringify([appliedTrip,appliedDouble])"),waterTrip);
 
     assert.equal(await run("document.querySelector('.water-heading').textContent"),'По воде');
@@ -493,7 +494,10 @@ try{
       await until("typeof roadMeters!=='undefined' && roadMeters===3200");
       assert.deepEqual(await run("roadKeys"),['a','b','c']);
       assert.equal(await run("!!snapshot"),shared===mixed);
-      assert.equal(await run("byId('road-trip-cost-double').textContent"),'×2 = 41,6 ₽');
+      assert.equal(await run("byId('fuel-total-value').textContent"),shared===mixed?'76,45 ₽':'41,6 ₽');
+      assert.equal(await run("byId('fuel-total-note').hidden"),true);
+      assert.equal(await run("byId('overview-fuel-total').hidden"),false);
+      assert.equal(await run("byId('road-trip-cost-double').textContent"),'41,6 ₽');
       assert.equal(await run("rulerActive && rulerEach && rulerPoints.length===2"),true);
       assert.equal(await run("appliedTrip.fuel.value==='12' && appliedFuelPrice==='55' && appliedDouble"),true);
      }
