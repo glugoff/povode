@@ -419,7 +419,7 @@ try{
     assert.equal(await run("!roadEnabled && byId('road-panel').hidden"),true,'roads default off');
     const water=await run("JSON.stringify(snapshot)");
     await tap('#trip-settings',mobile);
-    assert.deepEqual(await run("[...tripDialog.querySelectorAll('legend')].map(e=>e.textContent)"),['По воде','По дорогам','Линейка']);
+    assert.deepEqual(await run("[...tripDialog.querySelectorAll('legend')].map(e=>e.textContent)"),['По воде','По дорогам','Метки','Линейка']);
     assert.equal(await run("[...tripDialog.querySelectorAll('.trip-group')].every(g=>{const h=g.querySelector('legend'),t=g.querySelector('.trip-toggle'),a=getComputedStyle(h),b=getComputedStyle(t),r=h.getBoundingClientRect(),s=t.getBoundingClientRect();return parseFloat(a.fontSize)>parseFloat(b.fontSize)&&Number(a.fontWeight)>Number(b.fontWeight)&&s.left>r.left&&s.height>=44})"),true,'section headings are larger and options are indented with full touch targets');
     await tap('#road-enabled',mobile);
     await tap('#trip-dialog .about-close',mobile);
@@ -650,6 +650,57 @@ try{
     assert.equal(await run("getComputedStyle(document.querySelector('#clear')).display"),'none','reset hidden after failed route');
     assert.equal(await run("document.querySelector('#status').textContent"),'Нет водного пути');
     await run("window.fetch=window.nativeFetch;clear();true");
+   }
+   if(!process.env.UI_URL){
+    assert.equal(await run("!marksEnabled && byId('marks-controls').hidden && byId('road-panel').hidden"),true);
+    await tap('#quick-road',mobile);
+    assert.equal(await run("roadEnabled && roadEnabledInput.checked && !byId('road-panel').hidden && byId('quick-road').getAttribute('aria-pressed')==='true'"),true);
+    await tap('#quick-road',mobile);
+    assert.equal(await run("!roadEnabled && byId('road-panel').hidden"),true);
+    await tap('#quick-marks',mobile);
+    assert.equal(await run("marksEnabled && marksEnabledInput.checked && !byId('marks-controls').hidden && byId('quick-marks').getAttribute('aria-pressed')==='true'"),true);
+    assert.equal(await run("(()=>{const a=routePanel.getBoundingClientRect(),b=byId('marks-controls').getBoundingClientRect();return b.left>=a.right && b.bottom<=innerHeight})()"),true,'marker controls do not overlap the route panel');
+    await tap('#mark-add',mobile);
+    await run("map.fire('click',{latlng:L.latLng(55.8,49.12)});true");
+    assert.equal(await run("byId('mark-dialog').open && mapMarks.length===0 && !snapshot"),true);
+    await input('mark-label','<b>Лагерь</b>');
+    await tap('#mark-save',mobile);
+    await until("!byId('mark-dialog').open && mapMarks.length===1");
+    assert.equal(await run("document.querySelector('.map-note-label').textContent"),'<b>Лагерь</b>');
+    assert.equal(await run("!document.querySelector('.map-note-label b') && !points.a && !roadPoints.a"),true);
+    await tap('#trip-settings',mobile);
+    assert.equal(await run("marksEnabledInput.checked"),true);
+    await tap('#marks-enabled',mobile);
+    await tap('#trip-ok',mobile);
+    assert.equal(await run("!marksEnabled && byId('marks-controls').hidden && mapMarks.length===1 && !document.querySelector('.map-note-label')"),true);
+    await tap('#quick-marks',mobile);
+    await tap('#mark-current',mobile);
+    assert.equal(await run("byId('mark-dialog').open && !byId('mark-delete').hidden"),true);
+    await input('mark-label','Стоянка');
+    await tap('#mark-save',mobile);
+    await until("mapMarks[0].label==='Стоянка'");
+    await run("const pin=marksLayer.getLayers()[0];pin.setLatLng([55.81,49.13]);pin.fire('dragend');true");
+    assert.equal(await run("mapMarks[0].lat"),55.81);
+    if(process.env.UI_SHARE==='1'){
+     await run("point('a',{lat:55.7865763,lng:48.9850545});point('b',{lat:55.7865178,lng:49.0273284});route()");
+     await until("!!snapshot");
+     await run("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{write:async i=>{window.withMarks=await (await i[0].getType('text/plain')).text()}}});true");
+     await tap('#share',mobile);
+     await until("!!window.withMarks");
+     const url=await run("window.withMarks");
+     assert.match(url,shortPattern);
+     const params=await optionsFor(url);
+     assert.deepEqual(JSON.parse(params.get('markers')),[[55.81,49.13,'Стоянка']]);
+     assert.equal(params.get('marks'),'1');
+     await rpc('Page.navigate',{url:'about:blank'});
+     await until("location.href==='about:blank'");
+     await rpc('Page.navigate',{url});
+     await until("typeof marksEnabled !== 'undefined' && marksEnabled && !!snapshot && mapMarks.length===1");
+     assert.equal(await run("document.querySelector('.map-note-label').textContent"),'Стоянка');
+    }
+    await tap('#mark-current',mobile);
+    await tap('#mark-delete',mobile);
+    await until("mapMarks.length===0 && !byId('mark-dialog').open");
    }
    console.log(width+'x'+height+': info, close/focus, zoom, favicon, route, trip estimates and reset OK');
   }

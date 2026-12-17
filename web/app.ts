@@ -49,6 +49,7 @@ function drawRuler(){
  });
 }
 function setRuler(active:boolean){
+ if(active)cancelMarkPlacement();
  rulerActive=active;placingRoutePoint=false;
  rulerButton.setAttribute('aria-pressed',String(active));
  map.getContainer().classList.toggle('ruler-active',active);
@@ -83,7 +84,7 @@ const addButton=byId('add-point') as HTMLButtonElement, removeButton=byId('remov
 let keys:Key[]=['a','b'];
 let points:Partial<Record<Key,P|null>>={a:null,b:null};
 function selectPoint(k:Key){
- pickRoad(null);placingRoutePoint=true;
+ cancelMarkPlacement();pickRoad(null);placingRoutePoint=true;
  pick(k);statusEl.textContent='Укажи точку '+k.toUpperCase()+' на карте';
 }
 function pointRole(k:Key){return k==='a'?'start':k===keys[keys.length-1]?'finish':'via'}
@@ -120,7 +121,7 @@ function nextMissing(){
 let pins:Partial<Record<Key,any>>={};let dragState:Partial<Record<Key,'ready'|'dry'|'checking'>>={};let active:Key='a';
 let line:any;let pending:AbortController|null=null;
 function paintPointSelection(){
- const measuring=rulerActive&&!placingRoutePoint;
+ const measuring=markPlacing||(rulerActive&&!placingRoutePoint);
  const roadKey=!measuring&&roadEnabled?roadActive:null;
  const waterKey=measuring||roadKey?null:active;
  for(const [group,markers,prefix,selected] of [[keys,pins,'pick-',waterKey],[roadKeys,roadPins,'road-',roadKey]] as const){
@@ -175,6 +176,7 @@ function locateInsertion(path:Coord[],stops:P[],p:P,legEnds?:number[]){
  return {index,stop};
 }
 function onRouteStroke(e:any,insert:(p:P)=>void,complete:boolean){
+ if(markPlacing){placeMapMark(map.wrapLatLng(e.latlng));return}
  if(!complete){map.fire('click',{latlng:e.latlng});return}
  const p=map.wrapLatLng(e.latlng);
  if(rulerActive&&!placingRoutePoint){addRulerPoint(p);return}
@@ -290,6 +292,7 @@ removeButton.onclick=removeWaterStop;
 clearButton.onclick=()=>{clear();A.focus({preventScroll:true})};
 map.on('click',(e:any)=>{
  const p=map.wrapLatLng(e.latlng);
+ if(markPlacing){placeMapMark(p);return}
  if(rulerActive&&!placingRoutePoint){addRulerPoint(p);return}
  if(roadEnabled&&roadActive){placeRoad(roadActive,p);return}
  pending?.abort();pending=null;
@@ -315,6 +318,7 @@ const fuelOn=byId('trip-fuel-on') as HTMLInputElement, timeOn=byId('trip-time-on
 const fuelRate=byId('trip-fuel-rate') as HTMLInputElement, speed=byId('trip-speed') as HTMLInputElement;
 const tripDouble=byId('trip-double') as HTMLInputElement;
 const roadEnabledInput=byId('road-enabled') as HTMLInputElement;
+const marksEnabledInput=byId('marks-enabled') as HTMLInputElement;
 const rulerEachInput=byId('ruler-each') as HTMLInputElement;
 let appliedDouble=false;
 const roadDoubleInput=byId('road-double') as HTMLInputElement;
@@ -373,7 +377,7 @@ function reviewTripDraft(submitting=false){
 }
 function resetTripDraft(){
  tripDouble.checked=appliedDouble;roadDoubleInput.checked=appliedRoadDouble;
- rulerEachInput.checked=rulerEach;roadEnabledInput.checked=roadEnabled;
+ rulerEachInput.checked=rulerEach;roadEnabledInput.checked=roadEnabled;marksEnabledInput.checked=marksEnabled;
  for(const [fields,preferences] of [[tripFields,appliedTrip],[roadTripFields,appliedRoadTrip]] as const){
   for(const key of tripKeys){
    const {toggle,input}=fields[key];
@@ -454,7 +458,9 @@ function syncRouteOverview(){
  if(routeDetailsToggle.hidden)setRouteDetails(true);
 }
 function updateTrip(){
- tripButton.dataset.active=String(roadEnabled||rulerEach||appliedDouble||appliedTrip.fuel.enabled||appliedTrip.speed.enabled);
+ byId('quick-road').setAttribute('aria-pressed',String(roadEnabled));
+ byId('quick-marks').setAttribute('aria-pressed',String(marksEnabled));
+ tripButton.dataset.active=String(roadEnabled||marksEnabled||rulerEach||appliedDouble||appliedTrip.fuel.enabled||appliedTrip.speed.enabled);
  const waterCost=renderTrip('',snapshot?.distanceM??null,appliedTrip,appliedDouble,appliedFuelPrice);
  const roadCost=renderTrip('road-',roadEnabled?roadMeters:null,appliedRoadTrip,appliedRoadDouble,appliedRoadFuelPrice);
  const total=(waterCost??0)+(roadCost??0);
@@ -478,6 +484,12 @@ for(const [button,road] of [['trip-round',false],['road-trip-round',true]] as co
   updateTrip();
  };
 }
+byId('quick-road').onclick=()=>{
+ setRoadEnabled(!roadEnabled);roadEnabledInput.checked=roadEnabled;updateTrip();
+};
+byId('quick-marks').onclick=()=>{
+ setMarksEnabled(!marksEnabled);marksEnabledInput.checked=marksEnabled;updateTrip();
+};
 tripButton.onclick=()=>{resetTripDraft();tripDialog.showModal();byId('trip-scroll').scrollTop=0;tripButton.setAttribute('aria-expanded','true')};
 tripDialog.addEventListener('close',()=>{if(tripDialog.open)return;resetTripDraft();tripButton.setAttribute('aria-expanded','false');tripButton.focus({preventScroll:true})});
 roadEnabledInput.addEventListener('change',()=>reviewTripDraft());
@@ -513,7 +525,7 @@ for(const {toggle,input} of [...allTripFields,...fuelPrices.map(([input,toggle])
  });
 }
 byId('trip-reset-draft').onclick=()=>{
- tripDouble.checked=false;roadDoubleInput.checked=false;rulerEachInput.checked=false;roadEnabledInput.checked=false;
+ tripDouble.checked=false;roadDoubleInput.checked=false;rulerEachInput.checked=false;roadEnabledInput.checked=false;marksEnabledInput.checked=false;
  for(const {toggle,input} of allTripFields){toggle.checked=false;input.value=''}
  for(const [input] of fuelPrices)input.value='';
  reviewTripDraft();
@@ -531,6 +543,7 @@ byId('trip-apply').addEventListener('submit',event=>{
  appliedDouble=tripDouble.checked;appliedRoadDouble=roadDoubleInput.checked;
  if(rulerEach!==rulerEachInput.checked){rulerEach=rulerEachInput.checked;drawRuler()}
  setRoadEnabled(roadEnabledInput.checked);
+ setMarksEnabled(marksEnabledInput.checked);
  updateTrip();
 });
 byId('trip-reset').onclick=()=>{
@@ -639,6 +652,7 @@ async function copyShare(trigger:HTMLElement){
  if(rulerPoints.length)trip.set('line',rulerPoints.map(p=>p.join(',')).join(';'));
  else if(rulerActive)trip.set('ruler','1');
  if(rulerEach)trip.set('rulerEach','1');
+ if(marksEnabled){trip.set('marks','1');if(mapMarks.length)trip.set('markers',JSON.stringify(mapMarks.map(m=>[Number(m.lat.toFixed(5)),Number(m.lng.toFixed(5)),m.label])))}
  const link=saveLink(s,trip);
  // Start the clipboard operation in the click handler for browsers that
  // require user activation even while the network response is pending.
@@ -723,11 +737,13 @@ function restoreMapOptions(params:URLSearchParams){
    byId('road-status').textContent='';
   }
  }
+ if(params.get('marks')==='1'){mapMarks=readMapMarks(params.get('markers'));setMarksEnabled(true)}
  if(!tripDialog.open)resetTripDraft();
  rulerPoints=readRuler(params.get('line'));
  if(rulerPoints.length||params.get('ruler')==='1'){setRuler(true);drawRuler()}
  updateTrip();
 }
 bindRoadControls();
+bindMarksControls();
 paintPointSelection();
 void openShared();

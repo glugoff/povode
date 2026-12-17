@@ -8,7 +8,7 @@ let roadLine:any, roadPending:AbortController|null=null, roadMeters:number|null=
 function pickRoad(k:RoadKey|null){
  roadActive=k;
  if(k){
-  placingRoutePoint=true;
+  cancelMarkPlacement();placingRoutePoint=true;
   byId('road-status').textContent='Укажи на карте дорожную точку '+k.toUpperCase();
  }
  paintPointSelection();

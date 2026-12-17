@@ -41,6 +41,8 @@ class SharedRoutes(unittest.TestCase):
                 options = {"roadVia": "55.8,49.1;55.81,49.11", "roads": "1",
                            "fuel": "30", "fuelPrice": "65", "roadDouble": "1",
                            "via": "55.79,49.01", "line": "55.8,49.1", "rulerEach": "1"}
+                options["marks"] = "1"
+                options["markers"] = json.dumps([[55.81, 49.13, "Стоянка"]], ensure_ascii=False)
                 mixed = dict(source, options=options)
                 status, combined = request(value=mixed)
                 self.assertEqual(status, 201)
@@ -55,7 +57,9 @@ class SharedRoutes(unittest.TestCase):
                 self.assertEqual(request("/" + road["id"]), (200, road_only))
                 for bad in ({"roads": "1"}, {"roads": "1", "roadVia": "1,2"},
                             {"roads": "1", "roadVia": "1,2;91,0"}, {"fuel": "NaN"},
-                            {"line": "1,2;" * 1000}, {"unknown": "arbitrary"}):
+                            {"line": "1,2;" * 1000}, {"unknown": "arbitrary"},
+                            {"marks": "1", "markers": "[[91,1,\"x\"]]"},
+                            {"marks": "1", "markers": "[[1,2,\"\"]]"}):
                     self.assertEqual(request(value={"options": bad})[0], 400)
                 dest = Path(tmp) / "backup.sqlite"
                 backup(path,dest)

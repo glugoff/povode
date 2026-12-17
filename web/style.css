@@ -217,3 +217,37 @@
 .tabs .remove-route-point{flex:0 0 44px;width:44px;padding:0}
 .tabs .remove-route-point[hidden]{display:none}
 .remove-route-point svg{display:block}
+
+/* Quick mode switches remain accessible when route results are collapsed. */
+.quick-modes{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;padding-top:7px;border-top:1px solid #e4eeec}
+.quick-modes button{min-height:32px;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:650;touch-action:manipulation}
+#quick-road[aria-pressed=true]{color:#68430f;background:#fff0d6;box-shadow:inset 0 0 0 1px #bc8e46}
+#quick-marks[aria-pressed=true],#mark-add[aria-pressed=true]{color:#822f52;background:#f8e4ed;box-shadow:inset 0 0 0 1px #c389a1}
+.trip-marks{--section:#822f52;--section-surface:#fff7fa;--section-border:#efdae4}
+.marks-controls:not([hidden]){position:absolute;z-index:650;right:max(8px,env(safe-area-inset-right));bottom:max(28px,calc(env(safe-area-inset-bottom) + 22px));display:flex;flex-direction:column;gap:5px}
+.marks-controls .map-control{border-radius:11px;color:#822f52}
+.marks-controls button:disabled{opacity:.5;cursor:default}
+.marks-status{position:absolute;bottom:100%;right:0;margin-bottom:6px;padding:4px 7px;border-radius:7px;background:#fff;color:#742943;font-size:12px;white-space:nowrap;box-shadow:0 2px 8px #0002}
+.mark-placement.leaflet-grab,.mark-placement .leaflet-interactive{cursor:crosshair}
+.map-note-dot,.mark-key{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#963458;color:#fff;font-size:12px;font-weight:700}
+.map-note-dot{width:24px;height:24px;border:2px solid #fff;box-shadow:0 2px 6px #0004}
+.leaflet-tooltip.map-note-label{white-space:normal;overflow-wrap:anywhere;max-width:min(160px,36vw);color:#742943;border-color:#dfaabd;font-weight:600;pointer-events:none}
+#mark-dialog{width:min(23rem,calc(100% - 24px));padding:16px 18px;border:1px solid #e4eeec;border-radius:17px;color:#172e35;background:#fff;box-shadow:0 12px 42px #12303d36}
+#mark-dialog::backdrop{background:#102a35a0}
+#mark-dialog h2{margin:0;font-size:20px}
+#mark-dialog .about-close{display:grid;place-items:center;padding:0}
+#mark-form label{display:block;margin:10px 0 4px;color:#38525a;font-size:13px}
+#mark-label{width:100%;min-height:44px;border:1px solid #789f96;border-radius:8px;padding:8px 10px;font:16px system-ui,sans-serif}
+.mark-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:12px}
+.mark-actions button{min-height:44px;border-radius:8px;padding:6px 12px}
+#mark-delete{margin-right:auto;color:#822f52}
+#mark-save{background:#075d66;color:#fff;font-weight:650}
+@media (max-width:600px), (hover:none) and (pointer:coarse) and (max-height:480px){
+ .quick-modes{flex:none;padding:5px 8px;margin:0}
+ .quick-modes button{min-height:36px}
+ .panel.marks-visible{max-width:calc(100% - 60px - env(safe-area-inset-right))}
+}
+@media (max-height:420px) and (min-width:500px){
+ .marks-controls:not([hidden]){right:max(58px,calc(env(safe-area-inset-right) + 50px))}
+ .panel.marks-visible{max-width:calc(100% - 112px - env(safe-area-inset-right))}
+}

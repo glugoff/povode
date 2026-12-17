@@ -18,7 +18,7 @@ MAX_POINTS = 25000
 MAX_DB = 256 * 1024 * 1024
 NUMBER = re.compile(r"(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)\Z")
 COORDINATE = re.compile(r"-?[0-9]{1,3}(?:\.[0-9]{1,5})?\Z")
-TOGGLES = {"double", "roads", "roadDouble", "ruler", "rulerEach"}
+TOGGLES = {"double", "roads", "roadDouble", "ruler", "rulerEach", "marks"}
 NUMBERS = {"fuel", "speed", "fuelPrice", "roadFuel", "roadSpeed", "roadFuelPrice"}
 COORDINATES = {"via": (1, 24), "roadVia": (2, 26), "line": (1, 100)}
 
@@ -35,6 +35,21 @@ def validate_options(raw):
         elif key in NUMBERS:
             if len(value) > 12 or not NUMBER.fullmatch(value) or float(value) <= 0:
                 raise ValueError()
+        elif key == "markers":
+            if len(value) > 13000:
+                raise ValueError()
+            entries = json.loads(value)
+            if not isinstance(entries, list) or not 1 <= len(entries) <= 30:
+                raise ValueError()
+            for item in entries:
+                if not isinstance(item, list) or len(item) != 3:
+                    raise ValueError()
+                lat, lng, label = item
+                if (type(lat) not in (int, float) or type(lng) not in (int, float)
+                        or not -90 <= lat <= 90 or not -180 <= lng <= 180
+                        or not isinstance(label, str) or not label.strip() or len(label) > 60
+                        or any(ord(c) < 32 or ord(c) == 127 for c in label)):
+                    raise ValueError()
         elif key in COORDINATES:
             min_points, max_points = COORDINATES[key]
             if len(value) > 2400:
@@ -51,6 +66,8 @@ def validate_options(raw):
             raise ValueError()
         clean[key] = value
     if "roadVia" in clean and clean.get("roads") != "1":
+        raise ValueError()
+    if "markers" in clean and clean.get("marks") != "1":
         raise ValueError()
     return clean
 
