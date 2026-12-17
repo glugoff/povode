@@ -95,7 +95,10 @@
 }
 
 /* The ruler stays visually distinct from the water route. */
-#ruler[aria-pressed=true]{color:#7436a3}
+#ruler[aria-pressed=true]{color:#7436a3;background:#f1e5fa;border-color:#b487d1}
 .ruler-active.leaflet-grab{cursor:crosshair}
 .leaflet-tooltip.ruler-total{color:#502274;border-color:#b487d1;font-size:13px;font-weight:650;pointer-events:none}
 .leaflet-tooltip-top.ruler-total::before{border-top-color:#b487d1}
+@media (hover:none) and (pointer:coarse) and (max-width:600px), (hover:none) and (pointer:coarse) and (max-height:480px){
+ .leaflet-top.leaflet-right #ruler[aria-pressed=true]::before{background:#f1e5fa;border-color:#b487d1}
+}
