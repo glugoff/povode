@@ -121,6 +121,8 @@ try{
    await tap('#about',mobile);
    assert.equal(await run("document.querySelector('#about-dialog').open && !points.a && !points.b"),true);
    const help=await run("document.querySelector('#about-dialog').innerText");
+   assert.match(help,/Автор: Авдеев Михаил/u);
+   assert.equal(await run("document.querySelector('#about-dialog a[href^=mailto]').getAttribute('href')"),'mailto:glugoff@gmail.com');
    const tripHelp=await run("Array.from(aboutDialog.querySelectorAll('h2')).find(h=>h.textContent==='Топливо и время в пути').nextElementSibling.innerText");
    assert.ok(tripHelp.length<180&&!tripHelp.includes('«ОК»')&&!tripHelp.includes('Крестик'),'help only explains trip calculations');
    assert.equal(await run("(()=>{const b=aboutDialog.querySelector('.about-close').getBoundingClientRect(),s=aboutDialog.querySelector('.about-close svg').getBoundingClientRect();return Math.abs(b.x+b.width/2-s.x-s.width/2)<.5&&Math.abs(b.y+b.height/2-s.y-s.height/2)<.5})()"),true,'info close icon is centered');
