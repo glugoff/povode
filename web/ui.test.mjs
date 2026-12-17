@@ -355,13 +355,13 @@ try{
    assert.equal(await run("!points.a && !points.b && result.hidden && document.querySelector('#share').hidden && document.querySelector('#clear').hidden && location.hash==='' "),true);
    assert.equal(await panelWidth(),idleWidth,'panel shrinks again after Reset');
    if(!process.env.UI_URL){
-    assert.deepEqual(await run("[...document.querySelectorAll('.route-key')].map(e=>e.textContent)"),['A','B','+']);
+    assert.deepEqual(await run("[...document.querySelectorAll('.route-key')].map(e=>e.id==='add-point'?'+':e.textContent)"),['A','B','+']);
     await run("point('a',{lat:55.77,lng:49.02});point('b',{lat:55.79,lng:49.08});window.legs=[];window.realFetch=window.fetch;window.fetch=(url,options)=>{const u=new URL(url,location.href);if(u.pathname!=='/api/route')return realFetch(url,options);const q=u.searchParams;const coords=['alat','alon','blat','blon'].map(k=>Number(q.get(k)));legs.push(coords);return Promise.resolve(new Response(JSON.stringify({Route:[coords.slice(0,2),coords.slice(2)],DistanceM:1250,Locks:['test']})))};route()");
     assert.equal(await run("snapshot.distanceM"),1250);
     await tap('#ruler',mobile);
     await run("addRulerPoint({lat:55.8,lng:49.05});addRulerPoint({lat:55.81,lng:49.06});window.legs=[]");
     await tap('#add-point',mobile);
-    assert.deepEqual(await run("[...document.querySelectorAll('.route-key')].map(e=>e.textContent)"),['A','B','+','C']);
+    assert.deepEqual(await run("[...document.querySelectorAll('.route-key')].map(e=>e.id==='add-point'?'+':e.textContent)"),['A','B','C','+']);
     assert.equal(await run("byId('pick-c').getAttribute('aria-pressed')"),'true');
     await run("map.fire('click',{latlng:L.latLng(55.85,49.12)});true");
     await until("snapshot?.distanceM===2500");
@@ -371,6 +371,8 @@ try{
     await run("map.fire('click',{latlng:L.latLng(55.9,49.17)});true");
     await until("snapshot?.distanceM===3750");
     assert.equal(await run("pins.d.getElement().textContent"),'D');
+    assert.deepEqual(await run("[...document.querySelectorAll('.route-key')].map(e=>e.id)"),['pick-a','pick-b','pick-c','pick-d','add-point']);
+    assert.equal(await run("(()=>{const b=byId('add-point').getBoundingClientRect(),p=byId('add-point').querySelector('path').getBoundingClientRect();return Math.abs(b.left+b.width/2-p.left-p.width/2)<.1&&Math.abs(b.top+b.height/2-p.top-p.height/2)<.1})()"),true,'the plus strokes are centered in the button');
     assert.deepEqual(await run("snapshot.via"),[[55.79,49.08],[55.85,49.12]]);
     assert.deepEqual(await run("snapshot.locks"),['test']);
     await run("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{write:async items=>{const blob=await items[0].getType('text/plain');window.multiLink=await blob.text()}}})");

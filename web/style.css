@@ -107,4 +107,4 @@
 #extra-points{display:contents}
 .tabs .route-key{flex:0 0 44px;width:44px;padding:0}
 #add-point:disabled{opacity:.5;cursor:default}
-#add-point .letter{font-size:20px;line-height:1}
+#add-point svg{display:block}
