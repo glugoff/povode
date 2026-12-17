@@ -252,6 +252,8 @@ const roadTripFields={
  fuel:{toggle:byId('road-fuel-on') as HTMLInputElement,input:byId('road-fuel-rate') as HTMLInputElement},
  speed:{toggle:byId('road-time-on') as HTMLInputElement,input:byId('road-speed') as HTMLInputElement}
 };
+const fuelPrices=[[byId('trip-fuel-price') as HTMLInputElement,fuelOn],[byId('road-trip-fuel-price') as HTMLInputElement,roadTripFields.fuel.toggle]] as const;
+let appliedFuelPrice='', appliedRoadFuelPrice='';
 const allTripFields=[...Object.values(tripFields),...Object.values(roadTripFields)];
 const tripNumber=new Intl.NumberFormat('ru',{maximumFractionDigits:2});
 function positiveDecimal(raw:string){
@@ -278,7 +280,18 @@ function validateTripFields(fields:typeof tripFields,hintId:string,submitting:bo
 function reviewTripDraft(submitting=false){
  const water=validateTripFields(tripFields,'trip-hint',submitting);
  const road=validateTripFields(roadTripFields,'road-trip-hint',submitting);
- return water||road;
+ let badPrice:HTMLInputElement|undefined;
+ for(const [input,toggle] of fuelPrices){
+  input.disabled=!toggle.checked;
+  const bad=toggle.checked&&input.value.trim()!==''&&positiveDecimal(input.value)===null;
+  if(bad){
+   input.setAttribute('aria-invalid','true');
+   badPrice??=input;
+   const hint=byId(input.id==='trip-fuel-price'?'trip-hint':'road-trip-hint');
+   if(hint.hidden){hint.hidden=false;hint.textContent='Введи цену больше нуля или оставь поле пустым.'}
+  }else input.removeAttribute('aria-invalid');
+ }
+ return water||road||badPrice;
 }
 function resetTripDraft(){
  tripDouble.checked=appliedDouble;roadDoubleInput.checked=appliedRoadDouble;
@@ -290,6 +303,7 @@ function resetTripDraft(){
    input.value=preferences[key].value;
   }
  }
+ fuelPrices[0][0].value=appliedFuelPrice;fuelPrices[1][0].value=appliedRoadFuelPrice;
  reviewTripDraft();
 }
 function tripDistance(meters:number){
@@ -307,13 +321,20 @@ function showTripDouble(id:string,value:string|null){
  el.hidden=value===null;
  el.textContent=value===null?'':'×2 = '+value;
 }
-function renderTrip(prefix:string,meters:number|null,preferences:TripPreferences,double:boolean){
+function renderTrip(prefix:string,meters:number|null,preferences:TripPreferences,double:boolean,priceValue:string){
  const fuel=preferences.fuel.enabled?positiveDecimal(preferences.fuel.value):null;
  const velocity=preferences.speed.enabled?positiveDecimal(preferences.speed.value):null;
  showTripDouble(prefix+'distance-double',double&&meters!==null?tripDistance(Math.round(meters*2)):null);
  const km=meters===null?null:meters/1000;
  const liters=km!==null&&fuel!==null?km*fuel/100:null;
  const minutes=km!==null&&velocity!==null?km/velocity*60:null;
+ const unitPrice=positiveDecimal(priceValue);
+ const cost=liters!==null&&unitPrice!==null?liters*unitPrice:null;
+ const costRow=byId(prefix+'trip-cost-row');
+ costRow.hidden=cost===null||!Number.isFinite(cost);
+ const rubles=(value:number)=>value>0&&value<0.01?'< 0,01 ₽':tripNumber.format(value)+' ₽';
+ if(cost!==null&&!costRow.hidden)byId(prefix+'trip-cost-value').textContent=rubles(cost);
+ showTripDouble(prefix+'trip-cost-double',double&&cost!==null&&Number.isFinite(cost*2)?rubles(cost*2):null);
  const fuelRow=byId(prefix+'trip-fuel-row'), timeRow=byId(prefix+'trip-time-row');
  fuelRow.hidden=liters===null||!Number.isFinite(liters);
  timeRow.hidden=minutes===null||!Number.isFinite(minutes)||minutes>Number.MAX_SAFE_INTEGER;
@@ -351,14 +372,14 @@ function syncRouteOverview(){
 }
 function updateTrip(){
  tripButton.dataset.active=String(roadEnabled||rulerEach||appliedDouble||appliedTrip.fuel.enabled||appliedTrip.speed.enabled);
- renderTrip('',snapshot?.distanceM??null,appliedTrip,appliedDouble);
- renderTrip('road-',roadEnabled?roadMeters:null,appliedRoadTrip,appliedRoadDouble);
+ renderTrip('',snapshot?.distanceM??null,appliedTrip,appliedDouble,appliedFuelPrice);
+ renderTrip('road-',roadEnabled?roadMeters:null,appliedRoadTrip,appliedRoadDouble,appliedRoadFuelPrice);
  syncRouteOverview();
 }
 tripButton.onclick=()=>{resetTripDraft();tripDialog.showModal();tripButton.setAttribute('aria-expanded','true')};
 tripDialog.addEventListener('close',()=>{if(tripDialog.open)return;resetTripDraft();tripButton.setAttribute('aria-expanded','false');tripButton.focus({preventScroll:true})});
-for(const {toggle,input} of allTripFields){
- toggle.addEventListener('change',()=>reviewTripDraft());
+for(const {toggle} of allTripFields)toggle.addEventListener('change',()=>reviewTripDraft());
+for(const {toggle,input} of [...allTripFields,...fuelPrices.map(([input,toggle])=>({input,toggle}))]){
  input.addEventListener('input',()=>reviewTripDraft());
  input.closest('label')!.addEventListener('click',event=>{
   if(toggle.checked)return;
@@ -372,6 +393,7 @@ for(const {toggle,input} of allTripFields){
 byId('trip-reset-draft').onclick=()=>{
  tripDouble.checked=false;roadDoubleInput.checked=false;rulerEachInput.checked=false;roadEnabledInput.checked=false;
  for(const {toggle,input} of allTripFields){toggle.checked=false;input.value=''}
+ for(const [input] of fuelPrices)input.value='';
  reviewTripDraft();
 };
 byId('trip-apply').addEventListener('submit',event=>{
@@ -383,6 +405,7 @@ byId('trip-apply').addEventListener('submit',event=>{
    preferences[key]={enabled:toggle.checked,value:input.value.trim()};
   }
  }
+ appliedFuelPrice=fuelPrices[0][0].value.trim();appliedRoadFuelPrice=fuelPrices[1][0].value.trim();
  appliedDouble=tripDouble.checked;appliedRoadDouble=roadDoubleInput.checked;
  if(rulerEach!==rulerEachInput.checked){rulerEach=rulerEachInput.checked;drawRuler()}
  setRoadEnabled(roadEnabledInput.checked);
@@ -447,6 +470,7 @@ function tripLinkParams(){
   const {enabled,value}=appliedTrip[key];
   if(enabled&&positiveDecimal(value)!==null)params.set(key,value.replace(',','.'));
  }
+ if(params.has('fuel')&&positiveDecimal(appliedFuelPrice)!==null)params.set('fuelPrice',appliedFuelPrice.replace(',','.'));
  if(appliedDouble)params.set('double','1');
  return params;
 }
@@ -458,6 +482,8 @@ function restoreTripParams(params:URLSearchParams){
   const enabled=positiveDecimal(value)!==null;
   appliedTrip[key]={enabled,value:enabled?value.trim().replace('.',','):''};
  }
+ const price=params.get('fuelPrice')??'';
+ appliedFuelPrice=appliedTrip.fuel.enabled&&positiveDecimal(price)!==null?price.trim().replace('.',','):'';
  if(!tripDialog.open)resetTripDraft();
 }
 async function copyShare(){

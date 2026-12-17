@@ -2,7 +2,7 @@
 .distance-pair,.trip-pair{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;min-width:0}
 .panel{--trip-number-size:clamp(24px,6.6vw,30px)}
 @media(hover:hover) and (pointer:fine){.panel{--trip-number-size:26px}}
-.panel :is(#distance,#trip-fuel-value,#trip-time-value,#road-trip-fuel-value,#road-trip-time-value,.trip-extra){
+.panel :is(#distance,#trip-fuel-value,#trip-time-value,#road-trip-fuel-value,#road-trip-time-value,.trip-number,.trip-extra){
  font-size:var(--trip-number-size);font-weight:500;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere
 }
 .panel .trip-extra{color:#075d66}
@@ -146,3 +146,6 @@
 @media (max-width:600px) and (max-height:420px), (hover:none) and (pointer:coarse) and (max-height:420px){
  .panel[data-collapsed=true]{max-width:calc(100% - 60px - env(safe-area-inset-right))}
 }
+
+.fuel-cost:not([hidden]){margin-top:5px}
+.fuel-cost:not([hidden]) + :is(#trip-time-row,#road-trip-time-row):not([hidden]){margin-top:5px}

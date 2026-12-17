@@ -281,6 +281,11 @@ try{
     const base=await copy();
     assert.equal(base,legacy+'&fuel=12.5&speed=12');
     await tap('#trip-settings',mobile);
+    assert.equal(await run("byId('trip-cost-row').hidden"),true,'price is optional');
+    await input('trip-fuel-price','-1');
+    await tap('#trip-ok',mobile);
+    assert.equal(await run("tripDialog.open && byId('trip-fuel-price').getAttribute('aria-invalid')==='true'"),true);
+    await input('trip-fuel-price','60,5');
     await tap('#trip-double',mobile);
     await tap('#trip-ok',mobile);
     const beforeRuler=routeGets;
@@ -324,7 +329,7 @@ try{
     assert.equal(routeGets,beforeRuler,'ruler taps do not recalculate water routing');
     assert.deepEqual(await run("readRuler('1,2;91,0')"),[]);
     const shared=await copy();
-    assert.equal(shared,base+'&double=1&line='+encodeURIComponent(ruler)+'&rulerEach=1');
+    assert.equal(shared,base+'&fuelPrice=60.5&double=1&line='+encodeURIComponent(ruler)+'&rulerEach=1');
     sharedGets=0;routeGets=0;
     // A new navigation with no cookies and a cold JS context must load the same snapshot.
     await rpc('Network.clearBrowserCookies');
@@ -341,6 +346,10 @@ try{
     assert.equal(await run("fuelOn.checked && timeOn.checked && fuelRate.value==='12,5' && speed.value==='12' && tripButton.dataset.active==='true'"),true);
     assert.equal(await run("byId('trip-fuel-value').textContent"),expectedFuel);
     assert.equal(await run("byId('trip-time-value').textContent"),expectedTime);
+    assert.equal(await run("byId('trip-fuel-price').value"),'60,5');
+    const fuelCost=meters/1000*12.5/100*60.5;
+    assert.equal(await run("byId('trip-cost-value').textContent"),number.format(fuelCost)+' ₽');
+    assert.equal(await run("byId('trip-cost-double').textContent"),'×2 = '+number.format(fuelCost*2)+' ₽');
     await run("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{write:()=>Promise.reject(new Error('denied'))}})");
     await tap('#share',mobile);
     await until("document.querySelector('#link-dialog').open");
@@ -396,12 +405,16 @@ try{
     await tap('#trip-settings',mobile);
     await tap('#road-fuel-on',mobile);
     await input('road-fuel-rate','10');
+    await input('road-trip-fuel-price','65');
     await tap('#road-time-on',mobile);
     await input('road-speed','60');
     await tap('#road-double',mobile);
     await tap('#trip-ok',mobile);
     const roadValues=()=>run("['road-trip-fuel-value','road-trip-time-value','road-distance-double','road-trip-fuel-double','road-trip-time-double'].map(id=>byId(id).textContent)");
     assert.deepEqual(await roadValues(),['0,17 л','2 мин','×2 = 3,4 км','×2 = 0,34 л','×2 = 3 мин']);
+    assert.equal(await run("byId('road-trip-cost-value').textContent"),'11,05 ₽');
+    assert.equal(await run("byId('road-trip-cost-double').textContent"),'×2 = 22,1 ₽');
+    assert.equal(await run("byId('trip-cost-row').hidden && appliedFuelPrice===''"),true,'road fuel price stays independent');
     assert.equal(await run("JSON.stringify([appliedTrip,appliedDouble])"),waterTrip);
     assert.equal(await run("window.roadCalls"),1,'changing road estimates does not recalculate the route');
     if(mobile){

@@ -53,6 +53,7 @@
     <div id="trip-summary" hidden>
       <div id="trip-values" class="trip-result-values" role="status">
         <div id="trip-fuel-row" hidden><span class="trip-label">Топливо</span><div class="trip-pair"><strong id="trip-fuel-value"></strong><span id="trip-fuel-double" class="trip-extra" hidden></span></div></div>
+        <div id="trip-cost-row" class="fuel-cost" hidden><span class="trip-label">Стоимость топлива</span><div class="trip-pair"><strong id="trip-cost-value" class="trip-number"></strong><span id="trip-cost-double" class="trip-extra" hidden></span></div></div>
         <div id="trip-time-row" hidden><span class="trip-label">В пути</span><div class="trip-pair"><strong id="trip-time-value"></strong><span id="trip-time-double" class="trip-extra" hidden></span></div></div>
       </div>
       <button type="button" id="trip-reset" class="trip-result-reset" title="Отключить дополнительные расчёты" aria-label="Отключить дополнительные расчёты"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
@@ -70,6 +71,7 @@
       <div id="road-trip-summary" hidden>
         <div class="trip-result-values" role="status">
           <div id="road-trip-fuel-row" hidden><span class="trip-label">Топливо</span><div class="trip-pair"><strong id="road-trip-fuel-value"></strong><span id="road-trip-fuel-double" class="trip-extra" hidden></span></div></div>
+          <div id="road-trip-cost-row" class="fuel-cost" hidden><span class="trip-label">Стоимость топлива</span><div class="trip-pair"><strong id="road-trip-cost-value" class="trip-number"></strong><span id="road-trip-cost-double" class="trip-extra" hidden></span></div></div>
           <div id="road-trip-time-row" hidden><span class="trip-label">В пути</span><div class="trip-pair"><strong id="road-trip-time-value"></strong><span id="road-trip-time-double" class="trip-extra" hidden></span></div></div>
         </div>
         <button type="button" class="trip-result-reset" id="road-trip-reset" title="Отключить дорожные расчёты" aria-label="Отключить дорожные расчёты"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
@@ -91,7 +93,7 @@
     <h2>Как пользоваться</h2>
     <p>Поставь на карте точки A и B. Чтобы продолжить маршрут, нажми «+» и поставь C, D и следующие точки. Сервис сложит расстояния всех участков. На телефоне нажми на плашку с расстоянием, чтобы открыть кнопки точек и расчёты. Точки можно перетаскивать. Если метка рядом с водой, сервис попробует привязать её к воде в пределах 500 м.</p>
     <h2>Топливо и время в пути</h2>
-    <p>В шестерёнке укажи расход в л/100 км или среднюю скорость в км/ч. Время считается без остановок. «Умножать на 2» покажет удвоенные значения рядом с исходными.</p>
+    <p>В настройках укажи расход, цену за литр или среднюю скорость. Время считается без остановок. Опция ×2 показывает итог туда-обратно.</p>
     <h2>По дорогам</h2>
     <p>Включи автомобильный маршрут в настройках и поставь дорожные точки A и B. «+» добавляет следующие точки. Расход и скорость для дорог задаются отдельно. Этот замер не заменяет маршрут по воде.</p>
     <h2>Линейка</h2>
@@ -113,6 +115,7 @@
     <fieldset class="trip-group"><legend>По воде</legend>
     <label class="trip-toggle"><input id="trip-fuel-on" type="checkbox"> Расход топлива</label>
     <label class="trip-field" for="trip-fuel-rate"><span>Литров на 100 км</span><input id="trip-fuel-rate" type="text" inputmode="decimal" maxlength="12" placeholder="Например, 30" disabled></label>
+    <label class="trip-field" for="trip-fuel-price"><span>Цена за литр, ₽ (необязательно)</span><input id="trip-fuel-price" type="text" inputmode="decimal" maxlength="12" placeholder="Например, 65" disabled></label>
     <label class="trip-toggle"><input id="trip-time-on" type="checkbox"> Время в пути</label>
     <label class="trip-field" for="trip-speed"><span>Средняя скорость, км/ч</span><input id="trip-speed" type="text" inputmode="decimal" maxlength="12" placeholder="Например, 20" disabled></label>
     <label class="trip-toggle"><input id="trip-double" type="checkbox"> Умножать на 2</label>
@@ -123,6 +126,7 @@
       <p class="trip-note">Для расчёта точки отправляются в <a href="https://routing.openstreetmap.de/about.html">OSRM / FOSSGIS</a>. Сервис может сохранять запросы в журнале.</p>
       <label class="trip-toggle"><input id="road-fuel-on" type="checkbox"> Расход топлива</label>
       <label class="trip-field" for="road-fuel-rate"><span>Литров на 100 км</span><input id="road-fuel-rate" type="text" inputmode="decimal" maxlength="12" placeholder="Например, 8" disabled></label>
+      <label class="trip-field" for="road-trip-fuel-price"><span>Цена за литр, ₽ (необязательно)</span><input id="road-trip-fuel-price" type="text" inputmode="decimal" maxlength="12" placeholder="Например, 65" disabled></label>
       <label class="trip-toggle"><input id="road-time-on" type="checkbox"> Время в пути</label>
       <label class="trip-field" for="road-speed"><span>Средняя скорость, км/ч</span><input id="road-speed" type="text" inputmode="decimal" maxlength="12" placeholder="Например, 60" disabled></label>
       <label class="trip-toggle"><input id="road-double" type="checkbox"> Умножать на 2</label>
