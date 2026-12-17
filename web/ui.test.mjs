@@ -279,9 +279,13 @@ try{
     await tap('#trip-ok',mobile);
     const beforeRuler=routeGets;
     assert.equal(await run("getComputedStyle(rulerButton).color"),await run("getComputedStyle(aboutButton).color"));
+    const rulerSurface=()=>run((mobile?"['::before']":"['']")+".flatMap(p=>{const s=getComputedStyle(rulerButton,p||null);return [s.backgroundColor,s.borderColor,s.boxShadow]})");
+    const idleRulerSurface=await rulerSurface();
     await tap('#ruler',mobile);
     assert.equal(await run("rulerButton.getAttribute('aria-pressed')"),'true');
     assert.equal(await run("getComputedStyle(rulerButton).color"),'rgb(116, 54, 163)');
+    if(!mobile)await rpc('Input.dispatchMouseEvent',{type:'mouseMoved',x:10,y:10});
+    assert.deepEqual(await rulerSurface(),idleRulerSurface,'only the ruler glyph changes color');
     const mapTap=async(x,y)=>{
      if(mobile){
       await rpc('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
