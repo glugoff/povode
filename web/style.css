@@ -224,12 +224,17 @@
 #quick-road[aria-pressed=true]{color:#68430f;background:#fff0d6;box-shadow:inset 0 0 0 1px #bc8e46}
 #quick-marks[aria-pressed=true],#mark-add[aria-pressed=true]{color:#822f52;background:#f8e4ed;box-shadow:inset 0 0 0 1px #c389a1}
 .trip-marks{--section:#822f52;--section-surface:#fff7fa;--section-border:#efdae4}
-.marks-controls:not([hidden]){position:absolute;z-index:650;right:max(8px,env(safe-area-inset-right));bottom:max(28px,calc(env(safe-area-inset-bottom) + 22px));display:flex;flex-direction:column;gap:5px}
-.marks-controls .map-control{border-radius:11px;color:#822f52}
 .marks-controls button:disabled{opacity:.5;cursor:default}
-.marks-status{position:absolute;bottom:100%;right:0;margin-bottom:6px;padding:4px 7px;border-radius:7px;background:#fff;color:#742943;font-size:12px;white-space:nowrap;box-shadow:0 2px 8px #0002}
+.marks-controls{margin-top:8px;padding-top:7px;border-top:1px solid #e4eeec}
+.marks-controls .route-heading{color:#822f52}
+#mark-stops{display:contents}
+.tabs .mark-choice{flex:0 0 44px;width:44px;padding:0}
+.tabs .mark-choice[hidden]{display:none}
+.marks-controls .tabs button[aria-pressed=true]{background:#f8e4ed;box-shadow:inset 0 0 0 1px #c389a1}
+.marks-status{margin:5px 0 0;contain:inline-size;overflow-wrap:anywhere;color:#742943;font-size:12px}
+.map-note-dot.is-selected{outline:2px solid var(--mark-tone,#963458);outline-offset:2px}
 .mark-placement.leaflet-grab,.mark-placement .leaflet-interactive{cursor:crosshair}
-.map-note-dot,.mark-key{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#963458;color:#fff;font-size:12px;font-weight:700}
+.map-note-dot,.mark-key{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--mark-tone,#963458);color:#fff;font-size:12px;font-weight:700}
 .map-note-dot{width:24px;height:24px;border:2px solid #fff;box-shadow:0 2px 6px #0004}
 .leaflet-tooltip.map-note-label{width:max-content;white-space:normal;overflow-wrap:anywhere;max-width:min(160px,36vw);color:#742943;border-color:#dfaabd;font-weight:600;pointer-events:none}
 #mark-dialog{width:min(23rem,calc(100% - 24px));padding:16px 18px;border:1px solid #e4eeec;border-radius:17px;color:#172e35;background:#fff;box-shadow:0 12px 42px #12303d36}
@@ -245,9 +250,4 @@
 @media (max-width:600px), (hover:none) and (pointer:coarse) and (max-height:480px){
  .quick-modes{flex:none;padding:5px 8px;margin:0}
  .quick-modes button{min-height:36px}
- .panel.marks-visible{max-width:calc(100% - 60px - env(safe-area-inset-right))}
-}
-@media (max-height:420px) and (min-width:500px){
- .marks-controls:not([hidden]){right:max(58px,calc(env(safe-area-inset-right) + 50px))}
- .panel.marks-visible{max-width:calc(100% - 112px - env(safe-area-inset-right))}
 }

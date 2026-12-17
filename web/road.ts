@@ -121,7 +121,7 @@ async function calculateRoad(fit:boolean){
   if(!res.ok||!v.route||v.route.length<2||typeof v.distanceM!=='number'||!Number.isFinite(v.distanceM))throw new Error(v.error||'Не удалось рассчитать расстояние по дорогам.');
   const path=v.route;
   const outline=L.polyline(path,{color:'#fff',weight:8,bubblingMouseEvents:false});
-  outline.on('click',(e:any)=>onRouteStroke(e,p=>insertRoadStop(p,path),roadKeys.every(k=>!!roadPoints[k])));
+  outline.on('click',(e:any)=>onRouteStroke(e,p=>insertRoadStop(p,path),roadKeys.every(k=>!!roadPoints[k]),true));
   roadLine=L.featureGroup([
    outline,
    L.polyline(v.route,{color:'#926015',weight:4,interactive:false})

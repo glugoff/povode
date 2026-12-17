@@ -139,7 +139,7 @@ function invalidateWater(){
 }
 function removeWaterStop(){
  if(keys.length<=2)return;
- invalidateWater();
+ cancelMarkPlacement();invalidateWater();
  const last=keys.pop()!;
  if(pins[last])map.removeLayer(pins[last]);
  delete pins[last];delete points[last];delete dragState[last];
@@ -175,9 +175,9 @@ function locateInsertion(path:Coord[],stops:P[],p:P,legEnds?:number[]){
  if(map.distance(stop,stops[index-1])<1||map.distance(stop,stops[index])<1)return null;
  return {index,stop};
 }
-function onRouteStroke(e:any,insert:(p:P)=>void,complete:boolean){
+function onRouteStroke(e:any,insert:(p:P)=>void,complete:boolean,road=false){
  if(markPlacing){placeMapMark(map.wrapLatLng(e.latlng));return}
- if(!complete){map.fire('click',{latlng:e.latlng});return}
+ if(!complete||placingRoutePoint||road!==Boolean(roadEnabled&&roadActive)){map.fire('click',{latlng:e.latlng});return}
  const p=map.wrapLatLng(e.latlng);
  if(rulerActive&&!placingRoutePoint){addRulerPoint(p);return}
  insert(p);
@@ -203,7 +203,7 @@ function point(k:Key,p:P){
  pins[k]=L.marker([p.lat,p.lng],{title:'Перетащи точку '+name,alt:'Точка '+name,draggable:true,autoPan:true,icon:L.divIcon({className:'div-point',html:'<span class="map-point" data-role="'+pointRole(k)+'">'+name+'</span>',iconSize:[32,32],iconAnchor:[16,16]})}).addTo(map)
  paintPointSelection();
  pins[k].on('dragstart',()=>{
-  pickRoad(null);placingRoutePoint=true;pick(k);
+  cancelMarkPlacement();pickRoad(null);placingRoutePoint=true;pick(k);
   setRouteDetails(true);
   dragState[k]='checking';
   pending?.abort();pending=null;resetSnapshot();removeLine();result.hidden=true;warn('');

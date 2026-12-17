@@ -82,6 +82,15 @@
       <p id="road-status" role="status"></p>
       <p class="road-credit"><a href="https://routing.openstreetmap.de/about.html">OSRM / FOSSGIS</a> · <a href="https://www.openstreetmap.org/fixthemap">Исправить карту</a></p>
     </section>
+    <section id="marks-controls" class="marks-controls" aria-labelledby="marks-heading" hidden>
+      <h2 class="route-heading" id="marks-heading">Метки</h2>
+      <div class="tabs">
+        <button id="mark-current" type="button" class="mark-choice" aria-label="Добавить первую метку" aria-pressed="false" title="Добавить первую метку"><span class="mark-key" aria-hidden="true">М</span></button>
+        <div id="mark-stops"></div>
+        <button id="mark-add" type="button" class="mark-choice" aria-label="Добавить метку" aria-pressed="false" title="Добавить метку"><span class="mark-key"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h8M8 4v8"/></svg></span></button>
+      </div>
+      <p id="marks-status" class="marks-status" role="status" hidden></p>
+    </section>
     <section id="fuel-total" class="fuel-total" aria-labelledby="fuel-total-title" hidden>
       <h2 id="fuel-total-title">Итого за топливо</h2>
       <strong id="fuel-total-value" role="status"></strong>
@@ -96,11 +105,6 @@
       <button id="quick-marks" type="button" aria-pressed="false">Метки</button>
     </div>
   </section>
-  <div id="marks-controls" class="marks-controls" aria-label="Метки" hidden>
-    <button id="mark-current" type="button" class="map-control" aria-label="Выбрать или добавить метку" title="Выбрать или добавить метку"><span class="mark-key" aria-hidden="true">М</span></button>
-    <button id="mark-add" type="button" class="map-control" aria-label="Добавить метку" aria-pressed="false" title="Добавить метку"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12m-6-6v12"/></svg></button>
-    <span id="marks-status" class="marks-status" role="status" hidden>Ткни в место на карте</span>
-  </div>
   <dialog id="about-dialog" aria-labelledby="about-title">
     <div class="about-heading">
       <h1 id="about-title">По воде</h1>
@@ -116,7 +120,7 @@
     <h2>Линейка</h2>
     <p>Нажми линейку справа и поставь несколько точек. Сумма отрезков появится у последней точки. В настройках можно включить расстояние от начала у каждой точки. Водный маршрут останется на карте. Нажми линейку ещё раз, чтобы убрать замер.</p>
     <h2>Метки</h2>
-    <p>Включи «Метки» внизу слева или в настройках. Нажми «+» справа внизу, выбери место и впиши подпись. Метки можно перетаскивать; нажми на кружок, чтобы изменить подпись или удалить метку.</p>
+    <p>Включи «Метки» внизу слева, нажми «+» в плашке и выбери место для новой подписи. Чтобы перенести метку, выбери её цветной кружок в плашке и нажми новое место на карте. Нажми на саму метку на карте, чтобы изменить подпись или удалить её.</p>
     <h2>Как поделиться</h2>
     <p>После расчёта нажми значок справа от расстояния. Ссылка скопируется в буфер обмена. По ней любой сможет открыть маршрут, расчёты, линейку и включённые метки. Сам по себе расчёт не сохраняется.</p>
     <h2>Где работает</h2>
