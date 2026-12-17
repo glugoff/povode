@@ -232,10 +232,12 @@ try{
    await tap('#trip-dialog .about-close',mobile);
    await until("!tripDialog.open && tripButton.getAttribute('aria-expanded')==='false'");
    assert.equal(await run("!tripDouble.checked"),true,'closing cancels the draft checkbox');
+   await tap('#trip-round',mobile);
+   await until("!byId('distance-double').hidden && byId('trip-round').getAttribute('aria-pressed')==='true'");
    await tap('#trip-settings',mobile);
-   await tap('#trip-double',mobile);
-   await tap('#trip-ok',mobile);
-   await until("!tripDialog.open && !byId('distance-double').hidden");
+   assert.equal(await run("tripDouble.checked && !roadDoubleInput.checked"),true,'quick water toggle syncs to its checkbox');
+   await tap('#trip-dialog .about-close',mobile);
+   await until("!tripDialog.open");
    assert.deepEqual(await doubles(),expectedDoubles);
    const typography=await run(`['distance','trip-fuel-value','trip-time-value','distance-double','trip-fuel-double','trip-time-double'].map(id=>{
     const el=byId(id), style=getComputedStyle(el), box=el.getBoundingClientRect();
@@ -250,6 +252,7 @@ try{
    await tap('#trip-double',mobile);
    await tap('#trip-ok',mobile);
    await until("!tripDialog.open && byId('distance-double').hidden");
+   assert.equal(await run("byId('trip-round').getAttribute('aria-pressed')"),'false','settings sync back to the quick toggle');
    await tap('#trip-settings',mobile);
    await input('trip-fuel-rate','50');
    await tap('#trip-time-on',mobile);
@@ -431,6 +434,15 @@ try{
     assert.equal(await run("JSON.stringify(snapshot)"),water,'road calculation does not change the water route');
     const waterTrip=await run("JSON.stringify([appliedTrip,appliedDouble])");
     assert.equal(await run("byId('road-trip-summary').hidden"),true);
+    await tap('#road-trip-round',mobile);
+    assert.equal(await run("appliedRoadDouble && roadDoubleInput.checked && byId('road-distance-double').textContent==='3,4 км' && byId('road-trip-round').getAttribute('aria-pressed')==='true'"),true);
+    assert.equal(await run("JSON.stringify([appliedTrip,appliedDouble])"),waterTrip);
+    await tap('#trip-settings',mobile);
+    assert.equal(await run("roadDoubleInput.checked"),true,'quick road toggle syncs to its checkbox');
+    await tap('#road-double',mobile);
+    await tap('#trip-ok',mobile);
+    assert.equal(await run("byId('road-distance-double').hidden && byId('road-trip-round').getAttribute('aria-pressed')==='false'"),true);
+    if(mobile)await tap('#route-details-toggle',mobile);
     await tap('#trip-settings',mobile);
     await tap('#road-fuel-rate',mobile);
     assert.equal(await run("byId('road-fuel-rate').value==='10' && byId('road-fuel-on').checked"),true);

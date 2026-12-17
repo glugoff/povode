@@ -162,7 +162,13 @@
 
 /* Make the numbers used for the trip primary and the one-way values secondary. */
 .route-title{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
-.trip-round{font-size:11px;color:#38525a}
+.trip-round{min-width:42px;min-height:32px;margin-left:auto;display:inline-grid;place-items:center;padding:0 6px;border-radius:8px;color:#0e666c;background:transparent;touch-action:manipulation}
+.trip-round[hidden]{display:none}
+.trip-round span{display:grid;place-items:center;min-width:29px;height:24px;padding:0 4px;border:1px solid #d5e7e4;border-radius:6px;background:#f4f8f6;font-size:12px;font-weight:650}
+.trip-round[aria-pressed=true] span{background:#d5efeb;border-color:#80c5bd}
+#road-trip-round{color:#68430f}
+#road-trip-round[aria-pressed=true] span{background:#fff0d6;border-color:#bc8e46}
+.route-title:has(.trip-round:not([hidden])){align-items:center}
 .panel{--trip-number-size:17px}
 .panel :is(#distance,#road-distance,.distance-pair>.trip-extra){font-size:20px;font-weight:600}
 .panel .trip-pair>:is(strong,.trip-extra){font-size:var(--trip-number-size);font-weight:550}

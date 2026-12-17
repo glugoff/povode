@@ -422,7 +422,9 @@ function renderTrip(prefix:string,meters:number|null,preferences:TripPreferences
  showTripDouble(prefix+'trip-fuel-double',double&&liters!==null&&Number.isFinite(liters*2)?tripLiters(liters*2):null);
  showTripDouble(prefix+'trip-time-double',double&&minutes!==null&&minutes*2<=Number.MAX_SAFE_INTEGER?tripDuration(minutes*2):null);
  byId(prefix+'trip-summary').hidden=fuelRow.hidden&&timeRow.hidden;
- byId(prefix+'trip-round').hidden=!double||meters===null;
+ const round=byId(prefix+'trip-round');
+ round.hidden=meters===null;
+ round.setAttribute('aria-pressed',String(double));
  return finalCost!==null&&Number.isFinite(finalCost)?finalCost:null;
 }
 const routePanel=document.querySelector<HTMLElement>('.panel')!;
@@ -468,6 +470,13 @@ function updateTrip(){
  compactTotal.textContent=show?(partial?'Топливо ('+(waterCost===null?'дороги':'вода')+') · ':'Топливо · ')+tripRubles(total):'';
  byId('road-share').hidden=!roadEnabled||roadMeters===null||snapshot!==null;
  syncRouteOverview();
+}
+for(const [button,road] of [['trip-round',false],['road-trip-round',true]] as const){
+ byId(button).onclick=()=>{
+  if(road){appliedRoadDouble=!appliedRoadDouble;roadDoubleInput.checked=appliedRoadDouble}
+  else {appliedDouble=!appliedDouble;tripDouble.checked=appliedDouble}
+  updateTrip();
+ };
 }
 tripButton.onclick=()=>{resetTripDraft();tripDialog.showModal();byId('trip-scroll').scrollTop=0;tripButton.setAttribute('aria-expanded','true')};
 tripDialog.addEventListener('close',()=>{if(tripDialog.open)return;resetTripDraft();tripButton.setAttribute('aria-expanded','false');tripButton.focus({preventScroll:true})});
