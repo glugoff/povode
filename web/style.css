@@ -102,3 +102,9 @@
 @media (hover:none) and (pointer:coarse) and (max-width:600px), (hover:none) and (pointer:coarse) and (max-height:480px){
  .leaflet-top.leaflet-right #ruler[aria-pressed=true]::before{background:#f1e5fa;border-color:#b487d1}
 }
+
+/* Keep letter controls square and wrap additional stops on narrow screens. */
+#extra-points{display:contents}
+.tabs .route-key{flex:0 0 44px;width:44px;padding:0}
+#add-point:disabled{opacity:.5;cursor:default}
+#add-point .letter{font-size:20px;line-height:1}

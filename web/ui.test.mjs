@@ -93,7 +93,7 @@ try{
    const panelWidth=()=>run("document.querySelector('.panel').getBoundingClientRect().width");
    const idleWidth=await panelWidth();
    assert.ok(idleWidth<=235,'idle panel tightly fits visible buttons: '+idleWidth);
-   assert.ok(await run("document.querySelector('.panel').getBoundingClientRect().right-document.querySelector('#pick-b').getBoundingClientRect().right<=16"),'no surplus to the right of the buttons');
+   assert.ok(await run("document.querySelector('.panel').getBoundingClientRect().right-document.querySelector('#add-point').getBoundingClientRect().right<=16"),'no surplus to the right of the buttons');
    assert.equal(await run("document.querySelector('#locate').getBoundingClientRect().width===document.querySelector('#locate').getBoundingClientRect().height"),true);
    assert.equal(await run("document.body.scrollWidth <= innerWidth"),true);
    const rightControls=await run(`['#about','#trip-settings','#ruler','.leaflet-control-zoom-in','.leaflet-control-zoom-out','#locate'].map(sel=>{
@@ -354,6 +354,45 @@ try{
    await tap('#clear',mobile);
    assert.equal(await run("!points.a && !points.b && result.hidden && document.querySelector('#share').hidden && document.querySelector('#clear').hidden && location.hash==='' "),true);
    assert.equal(await panelWidth(),idleWidth,'panel shrinks again after Reset');
+   if(!process.env.UI_URL){
+    assert.deepEqual(await run("[...document.querySelectorAll('.route-key')].map(e=>e.textContent)"),['A','B','+']);
+    await run("point('a',{lat:55.77,lng:49.02});point('b',{lat:55.79,lng:49.08});window.legs=[];window.realFetch=window.fetch;window.fetch=(url,options)=>{const u=new URL(url,location.href);if(u.pathname!=='/api/route')return realFetch(url,options);const q=u.searchParams;const coords=['alat','alon','blat','blon'].map(k=>Number(q.get(k)));legs.push(coords);return Promise.resolve(new Response(JSON.stringify({Route:[coords.slice(0,2),coords.slice(2)],DistanceM:1250,Locks:['test']})))};route()");
+    assert.equal(await run("snapshot.distanceM"),1250);
+    await tap('#ruler',mobile);
+    await run("addRulerPoint({lat:55.8,lng:49.05});addRulerPoint({lat:55.81,lng:49.06});window.legs=[]");
+    await tap('#add-point',mobile);
+    assert.deepEqual(await run("[...document.querySelectorAll('.route-key')].map(e=>e.textContent)"),['A','B','+','C']);
+    assert.equal(await run("byId('pick-c').getAttribute('aria-pressed')"),'true');
+    await run("map.fire('click',{latlng:L.latLng(55.85,49.12)});true");
+    await until("snapshot?.distanceM===2500");
+    assert.deepEqual(await run("legs"),[[55.77,49.02,55.79,49.08],[55.79,49.08,55.85,49.12]]);
+    assert.equal(await run("rulerPoints.length"),2,'routing does not clear the ruler');
+    await tap('#add-point',mobile);
+    await run("map.fire('click',{latlng:L.latLng(55.9,49.17)});true");
+    await until("snapshot?.distanceM===3750");
+    assert.equal(await run("pins.d.getElement().textContent"),'D');
+    assert.deepEqual(await run("snapshot.via"),[[55.79,49.08],[55.85,49.12]]);
+    assert.deepEqual(await run("snapshot.locks"),['test']);
+    await run("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{write:async items=>{const blob=await items[0].getType('text/plain');window.multiLink=await blob.text()}}})");
+    await tap('#share',mobile);
+    await until("!!window.multiLink && !byId('share').hasAttribute('aria-busy')");
+    const url=await run("window.multiLink");
+    assert.equal(new URLSearchParams(new URL(url).hash.slice(1)).get('via'),'55.79,49.08;55.85,49.12');
+    assert.equal(testSnapshot.via,undefined,'old server payload format is preserved');
+    routeGets=0;
+    await rpc('Page.navigate',{url:'about:blank'});
+    await until("location.href==='about:blank'");
+    await rpc('Page.navigate',{url});
+    await until("typeof snapshot!=='undefined' && snapshot?.distanceM===3750");
+    assert.deepEqual(await run("keys.map(k=>[k,points[k].lat,points[k].lng])"),[['a',55.77,49.02],['b',55.79,49.08],['c',55.85,49.12],['d',55.9,49.17]]);
+    assert.equal(routeGets,0,'restoring intermediate stops does not reroute');
+    assert.equal(await run("rulerPoints.length"),2);
+    assert.equal(await run("document.body.scrollWidth <= innerWidth"),true);
+    await tap('#clear',mobile);
+    assert.deepEqual(await run("keys"),['a','b']);
+    await tap('#ruler',mobile);
+   }
+
    if(!process.env.UI_URL){
     await run("point('a',{lat:0,lng:0});point('b',{lat:0,lng:1});window.nativeFetch=window.fetch;window.fetch=()=>new Promise(resolve=>window.failRoute=()=>resolve(new Response(JSON.stringify({error:'Нет водного пути'}),{status:422})));window.badRoute=route();true");
     assert.equal(await run("getComputedStyle(document.querySelector('#clear')).display"),'none','reset hidden while route is running');

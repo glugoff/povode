@@ -31,7 +31,7 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,maxNati
 const rulerButton=byId('ruler');
 const rulerLayer=L.layerGroup().addTo(map);
 const rulerLimit=100;
-let rulerActive=false, rulerEach=false;
+let rulerActive=false, rulerEach=false, placingRoutePoint=false;
 let rulerPoints:[number,number][]=[];
 const rulerNumber=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
 function drawRuler(){
@@ -49,7 +49,7 @@ function drawRuler(){
  });
 }
 function setRuler(active:boolean){
- rulerActive=active;
+ rulerActive=active;placingRoutePoint=false;
  rulerButton.setAttribute('aria-pressed',String(active));
  map.getContainer().classList.toggle('ruler-active',active);
  if(!active){rulerPoints=[];drawRuler()}
@@ -75,18 +75,46 @@ function readRuler(value:string|null):[number,number][] {
  }
  return output;
 }
-type Key='a'|'b';
-let points:Record<Key,P|null>={a:null,b:null};
+const routeKeys=['a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z'] as const;
+type Key=typeof routeKeys[number];
+type Coord=[number,number];
+const addButton=byId('add-point') as HTMLButtonElement, extraButtons=byId('extra-points');
+let keys:Key[]=['a','b'];
+let points:Partial<Record<Key,P|null>>={a:null,b:null};
+function selectPoint(k:Key){
+ placingRoutePoint=true;
+ pick(k);statusEl.textContent='Укажи точку '+k.toUpperCase()+' на карте';
+}
+function appendPoint(){
+ const k=routeKeys[keys.length];
+ if(!k)return;
+ keys.push(k);points[k]=null;
+ const button=document.createElement('button');
+ button.type='button';button.id='pick-'+k;button.className='route-key';
+ button.setAttribute('aria-label','Точка '+k.toUpperCase());
+ const letter=document.createElement('span');
+ letter.className='letter '+k;letter.textContent=k.toUpperCase();button.append(letter);
+ button.onclick=()=>selectPoint(k);
+ extraButtons.append(button);
+ addButton.disabled=keys.length===routeKeys.length;
+ clearButton.hidden=false;
+ return k;
+}
+function nextMissing(){
+ const next=keys.find(k=>!points[k]);
+ if(next){pick(next);statusEl.textContent='Выбери точку '+next.toUpperCase()+' на воде';return true}
+ return false;
+}
 let pins:Partial<Record<Key,any>>={};let dragState:Partial<Record<Key,'ready'|'dry'|'checking'>>={};let active:Key='a';
 let line:any;let pending:AbortController|null=null;
-function pick(k:Key){active=k;A.setAttribute('aria-pressed',String(k==='a'));B.setAttribute('aria-pressed',String(k==='b'))}
+function pick(k:Key){active=k;for(const key of keys)byId('pick-'+key).setAttribute('aria-pressed',String(k===key))}
 function warn(s:string){notice.hidden=!s;notice.textContent=s}
 function showBusy(){statusEl.textContent='Расчёт занят. Повторяю автоматически…'}
 function removeLine(){if(line){map.removeLayer(line);line=null}}
 function point(k:Key,p:P){
  if(pins[k])map.removeLayer(pins[k]);
  points[k]=p;delete dragState[k];
- const name=k==='a'?'А':'Б';
+ const name=k.toUpperCase();
  pins[k]=L.marker([p.lat,p.lng],{title:'Перетащи точку '+name,alt:'Точка '+name,draggable:true,autoPan:true,icon:L.divIcon({className:'div-point',html:'<span class="map-point '+k+'">'+name+'</span>',iconSize:[32,32],iconAnchor:[16,16]})}).addTo(map)
  pins[k].on('dragstart',()=>{
   dragState[k]='checking';
@@ -113,11 +141,9 @@ async function finishDrag(k:Key,marker:any){
   }
   dragState[k]='ready';
   const target={lat:v.Lat,lng:v.Lon};points[k]=target;marker.setLatLng(target);
-  if(points.a&&points.b){
+  if(!nextMissing()){
    pending=null;
-   await route(false,true);
-  }else{
-   statusEl.textContent='Выбери вторую точку на воде';
+   await route(false,keys.length===2);
   }
  }catch(e){if(pending===current&&!current.signal.aborted){dragState[k]='ready';statusEl.textContent=e instanceof Error?e.message:'Не удалось проверить ближайшую воду.'}}
  finally{if(pending===current)pending=null}
@@ -125,38 +151,63 @@ async function finishDrag(k:Key,marker:any){
 }
 function clear(){
  pending?.abort();pending=null;resetSnapshot();removeLine();result.hidden=true;warn('');
- for(const k of ['a','b'] as const){if(pins[k])map.removeLayer(pins[k]);points[k]=null;delete pins[k]}
- dragState={};pick('a');statusEl.textContent=''
+ for(const k of keys)if(pins[k])map.removeLayer(pins[k]);
+ pins={};points={a:null,b:null};keys=['a','b'];extraButtons.replaceChildren();
+ addButton.disabled=false;clearButton.hidden=true;
+ dragState={};placingRoutePoint=false;pick('a');statusEl.textContent=''
 }
 async function route(fit=true,keepPins=false){
- const {a,b}=points;if(!a||!b)return;
+ if(keys.some(k=>!points[k]))return;
+ const sequence=keys.slice(), placements=sequence.map(k=>points[k]!);
  if(Object.values(dragState).some(v=>v!=='ready')){resetSnapshot();removeLine();result.hidden=true;warn('');statusEl.textContent='Подвинь метку ближе к воде.';return}
  pending?.abort();const current=new AbortController();pending=current;
  resetSnapshot();removeLine();result.hidden=true;warn('');statusEl.textContent='Считаю маршрут по воде…';
- const args=new URLSearchParams({alat:a.lat.toFixed(6),alon:map.wrapLatLng(a).lng.toFixed(6),blat:b.lat.toFixed(6),blon:map.wrapLatLng(b).lng.toFixed(6)});
  try{
-  const res=await fetchWhenReady('/api/route?'+args,current.signal,showBusy);const v=await res.json() as Result&{error?:string};
-  if(!res.ok)throw new Error(v.error||'Не удалось рассчитать маршрут.');
-  if(pending!==current)return;
-  const p=v.Route;
-  if(!keepPins&&dragState.a!=='ready')point('a',{lat:p[0][0],lng:p[0][1]});
-  if(!keepPins&&dragState.b!=='ready')point('b',{lat:p[p.length-1][0],lng:p[p.length-1][1]});
-  drawSnapshot({route:p,a:[points.a!.lat,points.a!.lng],b:[points.b!.lat,points.b!.lng],distanceM:v.DistanceM,locks:v.Locks||[]});
-  warn(v.Locks?.length?'Через шлюз: '+v.Locks.join(', ')+'. Доступность не проверяется.':'');
+  const path:Coord[]=[], stops:Coord[]=[], locks=new Set<string>();
+  let total=0;
+  for(let i=1;i<sequence.length;i++){
+   const from=stops[i-1];
+   const start=from?{lat:from[0],lng:from[1]}:placements[0], end=placements[i];
+   const args=new URLSearchParams({alat:start.lat.toFixed(6),alon:map.wrapLatLng(start).lng.toFixed(6),blat:end.lat.toFixed(6),blon:map.wrapLatLng(end).lng.toFixed(6)});
+   const leg=sequence[i-1].toUpperCase()+' → '+sequence[i].toUpperCase();
+   if(sequence.length>2)statusEl.textContent='Считаю участок '+leg+'…';
+   const res=await fetchWhenReady('/api/route?'+args,current.signal,showBusy);
+   const v=await res.json() as Result&{error?:string};
+   if(pending!==current)return;
+   if(!res.ok||!v.Route?.length||!Number.isFinite(v.DistanceM)){
+    const msg=v.error||'Не удалось рассчитать маршрут.';
+    throw new Error(sequence.length>2?leg+': '+msg:msg);
+   }
+   const first=v.Route[0], last=v.Route[v.Route.length-1];
+   if(from&&map.distance(from,first)>5)throw new Error(leg+': не удалось состыковать участки. Подвинь точку '+sequence[i-1].toUpperCase()+' ближе к воде.');
+   if(!from)stops.push(first);
+   stops.push(last);
+   for(const p of v.Route)if(!path.length||p[0]!==path[path.length-1][0]||p[1]!==path[path.length-1][1])path.push(p);
+   total+=v.DistanceM;
+   v.Locks?.forEach(lock=>locks.add(lock));
+  }
+  if(path.length===1)path.push(path[0]);
+  sequence.forEach((key,i)=>{
+   if(!keepPins&&(sequence.length>2||dragState[key]!=='ready'))point(key,{lat:stops[i][0],lng:stops[i][1]});
+  });
+  const marked=sequence.map(k=>[points[k]!.lat,points[k]!.lng] as Coord);
+  drawSnapshot({route:path,a:marked[0],b:marked[marked.length-1],via:marked.slice(1,-1),distanceM:Math.round(total),locks:[...locks]});
+  warn(locks.size?'Через шлюз: '+[...locks].join(', ')+'. Доступность не проверяется.':'');
   if(fit)fitRoute();
  }catch(e){if(current.signal.aborted||pending!==current)return;statusEl.textContent=e instanceof Error?e.message:'Не удалось рассчитать маршрут.'}
  finally{if(pending===current)pending=null}
 }
-A.onclick=()=>{pick('a');statusEl.textContent='Укажи точку А на карте'};
-B.onclick=()=>{pick('b');statusEl.textContent='Укажи точку Б на карте'};
+A.onclick=()=>selectPoint('a');
+B.onclick=()=>selectPoint('b');
+addButton.onclick=()=>{const key=appendPoint();if(key)selectPoint(key)};
 clearButton.onclick=()=>{clear();A.focus({preventScroll:true})};
 map.on('click',(e:any)=>{
  const p=map.wrapLatLng(e.latlng);
- if(rulerActive){addRulerPoint(p);return}
+ if(rulerActive&&!placingRoutePoint){addRulerPoint(p);return}
  pending?.abort();pending=null;
  point(active,p);
- if(!points.a){pick('a');statusEl.textContent='Выбери точку А на воде';return}
- if(!points.b){pick('b');statusEl.textContent='Выбери точку Б на воде';return}
+ if(nextMissing()){resetSnapshot();removeLine();result.hidden=true;warn('');return}
+ placingRoutePoint=false;
  void route();
 });
 byId('locate').onclick=()=>{
@@ -166,7 +217,7 @@ byId('locate').onclick=()=>{
 };
 
 
-type Snapshot={route:[number,number][],a:[number,number],b:[number,number],distanceM:number,locks:string[]};
+type Snapshot={route:Coord[],a:Coord,b:Coord,via?:Coord[],distanceM:number,locks:string[]};
 const idPattern=/^[A-Za-z0-9_-]{16}$/;
 let snapshot:Snapshot|null=null, savedLink:string|null=null, sending=false;
 let toastTimer:number|undefined;
@@ -284,7 +335,7 @@ function shareToast(message=''){
  if(message)toastTimer=window.setTimeout(()=>{el.textContent=''},4500);
 }
 function resetSnapshot(){
- snapshot=null;savedLink=null;byId('share').hidden=true;clearButton.hidden=true;shareToast();updateTrip();
+ snapshot=null;savedLink=null;byId('share').hidden=true;clearButton.hidden=keys.length===2;shareToast();updateTrip();
  if(location.hash.startsWith('#r='))history.replaceState(null,'',location.pathname+location.search);
 }
 function drawSnapshot(s:Snapshot){
@@ -303,7 +354,8 @@ function fitRoute(){
 }
 async function saveLink(s:Snapshot){
  if(savedLink&&snapshot===s)return savedLink;
- const res=await fetch('/api/shared',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(s)});
+ const {via,...stored}=s;
+ const res=await fetch('/api/shared',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(stored)});
  const payload=await res.json() as {id?:string,code?:string};
  if(!res.ok||!payload.id||!idPattern.test(payload.id)){
   const messages:Record<string,string>={too_large:'Этот маршрут слишком длинный для ссылки.',store_full:'Хранилище ссылок заполнено.',save_busy:'Слишком много сохранений. Попробуй чуть позже.'};
@@ -341,6 +393,7 @@ async function copyShare(){
  sending=true;byId('share').setAttribute('aria-busy','true');
  // Capture these settings at the click; the server only stores the route.
  const trip=tripLinkParams();
+ if(s.via?.length)trip.set('via',s.via.map(p=>p.map(x=>Number(x.toFixed(5))).join(',')).join(';'));
  if(rulerPoints.length){
   trip.set('line',rulerPoints.map(p=>p.join(',')).join(';'));
   if(rulerEach)trip.set('rulerEach','1');
@@ -393,7 +446,12 @@ async function openShared(){
   if(!res.ok)throw new Error(res.status===404?'Сохранённый маршрут не найден.':'Не удалось открыть маршрут. Попробуй ещё раз.');
   const s=await res.json() as Snapshot;
   if(pending!==current)return;
-  point('a',{lat:s.a[0],lng:s.a[1]});point('b',{lat:s.b[0],lng:s.b[1]});pick('b');
+  const via=readRuler(params.get('via'));
+  s.via=via.length<=routeKeys.length-2?via:[];
+  const stops=[s.a,...s.via,s.b];
+  for(let i=2;i<stops.length;i++)appendPoint();
+  stops.forEach(([lat,lng],i)=>point(keys[i],{lat,lng}));
+  pick(keys[keys.length-1]);
   restoreTripParams(params);
   rulerPoints=readRuler(params.get('line'));
   if(rulerPoints.length){setRuler(true);drawRuler()}
