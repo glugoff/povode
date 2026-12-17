@@ -114,8 +114,8 @@
 .trip-note a,#road-panel a{color:inherit}
 #road-panel:not([hidden]){border-top:1px solid #e4eeec;margin-top:8px;padding-top:7px;min-width:170px}
 .route-heading{margin:0 0 4px;font-size:13px}
-.water-heading{color:#075d66}
-.road-heading{color:#68430f}
+.water-heading,#overview-water{color:#075d66}
+.road-heading,#overview-road{color:#68430f}
 #road-clear{margin-left:auto;font-size:13px}
 #road-clear[hidden]{display:none}
 #road-distance{font-size:var(--trip-number-size);font-weight:500;line-height:1.15;color:#68430f;font-variant-numeric:tabular-nums}
@@ -124,3 +124,25 @@
 .road-credit{font-size:10px;color:#38525a;margin:5px 0 0}
 
 #road-panel .trip-extra,#road-panel .trip-result-values strong{color:#68430f}
+
+/* On a small screen, keep distances on the map and scroll route details separately. */
+.route-overview{display:none}
+#route-details{display:contents}
+@media (max-width:600px), (hover:none) and (pointer:coarse) and (max-height:480px){
+ .panel{--panel-bottom:max(22px,calc(env(safe-area-inset-bottom) + 16px));bottom:var(--panel-bottom);left:8px;max-width:calc(100% - 16px);padding:0;display:flex;flex-direction:column;max-height:48vh;max-height:48dvh}
+ #route-details{display:block;padding:11px;overflow:auto;overscroll-behavior:contain}
+ .route-overview{display:block;flex:none}
+ .route-overview:has(#route-details-toggle[hidden]){display:none}
+ #route-details-toggle:not([hidden]){width:100%;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 11px;background:transparent;border-radius:16px;text-align:left;touch-action:manipulation}
+ #route-details-toggle[aria-expanded=true]{border-bottom:1px solid #e4eeec;border-radius:16px 16px 0 0}
+ #route-details-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
+ #route-details-toggle svg{flex:none;color:#0e666c}
+ .route-overview-values{display:grid;gap:3px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+ #overview-credit:not([hidden]){display:block;padding:0 11px 5px;color:#38525a;font-size:10px;line-height:1.15}
+ #overview-credit a{color:inherit}
+ .panel[data-collapsed=true] #route-details,.panel:not([data-collapsed=true]) #overview-credit{display:none}
+ .panel:not([data-collapsed=true]){max-width:calc(100% - 60px - env(safe-area-inset-right))}
+}
+@media (max-width:600px) and (max-height:420px), (hover:none) and (pointer:coarse) and (max-height:420px){
+ .panel[data-collapsed=true]{max-width:calc(100% - 60px - env(safe-area-inset-right))}
+}

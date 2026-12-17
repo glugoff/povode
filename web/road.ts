@@ -37,6 +37,7 @@ function addRoadPoint(){
  refreshRoadRoles();pickRoad(k);
 }
 function invalidateRoad(){
+ setRouteDetails(true);
  roadPending?.abort();roadPending=null;
  if(roadLine){map.removeLayer(roadLine);roadLine=null}
  roadMeters=null;byId('road-distance').hidden=true;updateTrip();
@@ -53,7 +54,7 @@ function setRoadEnabled(on:boolean){
  if(on===roadEnabled)return;
  roadEnabled=on;
  byId('road-panel').hidden=!on;
- if(on)pickRoad('a');
+ if(on){setRouteDetails(true);pickRoad('a')}
  else{
   clearRoad();
   if(roadActive)placingRoutePoint=false;
@@ -104,7 +105,7 @@ async function calculateRoad(fit:boolean){
     const [lat,lng]=v.points![i];roadPoints[key]={lat,lng};roadPins[key]?.setLatLng([lat,lng]);
    });
   }
-  roadMeters=v.distanceM;distance.textContent=tripDistance(Math.round(roadMeters));distance.hidden=false;status.textContent='';updateTrip();
+  roadMeters=v.distanceM;distance.textContent=tripDistance(Math.round(roadMeters));distance.hidden=false;status.textContent='';updateTrip();finishRoutePanel();
   if(fit){
    const bounds=roadLine.getBounds();
    if(line)bounds.extend(line.getBounds());

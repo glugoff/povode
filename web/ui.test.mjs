@@ -67,7 +67,8 @@ try{
    return o.result.value;
   };
   const tap=async(sel,mobile)=>{
-   const [x,y]=await run("(()=>{const e=document.querySelector("+JSON.stringify(sel)+");if(e.closest('#trip-dialog'))e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()");
+   if(mobile&&await run('(()=>{const el=document.querySelector('+JSON.stringify(sel)+');return !!el?.closest(\'#route-details\') && routePanel.dataset.collapsed===\'true\'})()'))await tap('#route-details-toggle',mobile);
+   const [x,y]=await run("(()=>{const e=document.querySelector("+JSON.stringify(sel)+");if(e.closest('#trip-dialog,#route-details'))e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()");
    if(mobile){
     await rpc('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
     await rpc('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
@@ -173,6 +174,11 @@ try{
    assert.equal(await panelWidth(),idleWidth,'instructions wrap without widening the panel');
    await run("point('a',{lat:55.7865763,lng:48.9850545});point('b',{lat:55.7865178,lng:49.0273284});window.routeDone=route();true");
    await until('!result.hidden && line?.getLayers().length===2');
+   if(mobile){
+    assert.equal(await run("routePanel.dataset.collapsed==='true' && !byId('overview-water').hidden && byId('overview-road').hidden && !routeDetails.getClientRects().length"),true);
+    assert.match(await run("byId('overview-water').textContent"),/^По воде · /);
+    await tap('#route-details-toggle',mobile);
+   }else assert.equal(await run("!routeDetailsToggle.getClientRects().length && !!byId('share').getClientRects().length"),true);
    assert.equal(await run("document.querySelector('#clear').hidden"),false);
    assert.ok(await panelWidth()>idleWidth+30,'finished panel expands to fit Reset and Share');
    assert.equal(await run("document.querySelector('.panel').getBoundingClientRect().right<=innerWidth && document.querySelector('#share').getBoundingClientRect().right<=document.querySelector('.panel').getBoundingClientRect().right"),true);
@@ -398,6 +404,15 @@ try{
     assert.deepEqual(await roadValues(),['0,17 л','2 мин','×2 = 3,4 км','×2 = 0,34 л','×2 = 3 мин']);
     assert.equal(await run("JSON.stringify([appliedTrip,appliedDouble])"),waterTrip);
     assert.equal(await run("window.roadCalls"),1,'changing road estimates does not recalculate the route');
+    if(mobile){
+     assert.equal(await run("!routeDetails.getClientRects().length && !byId('overview-road').hidden && !byId('overview-water').hidden"),true);
+     assert.equal(await run("byId('overview-road').textContent"),'По дорогам · 3,4 км туда-обратно');
+     const compactHeight=await run('routePanel.clientHeight');
+     await tap('#route-details-toggle',mobile);
+     assert.equal(await run("routeDetailsToggle.getAttribute('aria-expanded')==='true' && routeDetails.scrollHeight>routeDetails.clientHeight && routePanel.clientHeight<=innerHeight*.48 && routePanel.getBoundingClientRect().right<byId('locate').getBoundingClientRect().left"),true);
+     await tap('#route-details-toggle',mobile);
+     assert.equal(await run('routePanel.clientHeight'),compactHeight);
+    }
     await tap('#road-trip-reset',mobile);
     assert.equal(await run("byId('road-trip-summary').hidden && byId('road-distance-double').hidden && !!roadLine && !!snapshot"),true);
     assert.equal(await run("JSON.stringify([appliedTrip,appliedDouble])"),waterTrip);
@@ -428,7 +443,7 @@ try{
    assert.equal(await run("!points.a && !points.b && result.hidden && document.querySelector('#share').hidden && document.querySelector('#clear').hidden && location.hash==='' "),true);
    assert.equal(await panelWidth(),idleWidth,'panel shrinks again after Reset');
    if(!process.env.UI_URL){
-    assert.deepEqual(await run("[...document.querySelectorAll('.panel > .tabs .route-key')].map(e=>e.id==='add-point'?'+':e.textContent)"),['A','B','+']);
+    assert.deepEqual(await run("[...document.querySelectorAll('#route-details > .tabs .route-key')].map(e=>e.id==='add-point'?'+':e.textContent)"),['A','B','+']);
     await run("point('a',{lat:55.77,lng:49.02});point('b',{lat:55.79,lng:49.08});window.legs=[];window.realFetch=window.fetch;window.fetch=(url,options)=>{const u=new URL(url,location.href);if(u.pathname!=='/api/route')return realFetch(url,options);const q=u.searchParams;const coords=['alat','alon','blat','blon'].map(k=>Number(q.get(k)));legs.push(coords);return Promise.resolve(new Response(JSON.stringify({Route:[coords.slice(0,2),coords.slice(2)],DistanceM:1250,Locks:['test']})))};route()");
     assert.equal(await run("snapshot.distanceM"),1250);
     const colors=()=>run("keys.map(k=>[getComputedStyle(byId('pick-'+k).querySelector('.letter')).backgroundColor,pins[k]?getComputedStyle(pins[k].getElement().querySelector('.map-point')).backgroundColor:null])");
@@ -437,7 +452,7 @@ try{
     await tap('#ruler',mobile);
     await run("addRulerPoint({lat:55.8,lng:49.05});addRulerPoint({lat:55.81,lng:49.06});window.legs=[]");
     await tap('#add-point',mobile);
-    assert.deepEqual(await run("[...document.querySelectorAll('.panel > .tabs .route-key')].map(e=>e.id==='add-point'?'+':e.textContent)"),['A','B','C','+']);
+    assert.deepEqual(await run("[...document.querySelectorAll('#route-details > .tabs .route-key')].map(e=>e.id==='add-point'?'+':e.textContent)"),['A','B','C','+']);
     assert.equal(await run("byId('pick-c').getAttribute('aria-pressed')"),'true');
     assert.deepEqual(await colors(),[[startColor,startColor],[viaColor,viaColor],[endColor,null]]);
     await run("map.fire('click',{latlng:L.latLng(55.85,49.12)});true");
@@ -450,7 +465,7 @@ try{
     assert.equal(await run("pins.d.getElement().textContent"),'D');
     const fourColors=[[startColor,startColor],[viaColor,viaColor],[viaColor,viaColor],[endColor,endColor]];
     assert.deepEqual(await colors(),fourColors);
-    assert.deepEqual(await run("[...document.querySelectorAll('.panel > .tabs .route-key')].map(e=>e.id)"),['pick-a','pick-b','pick-c','pick-d','add-point']);
+    assert.deepEqual(await run("[...document.querySelectorAll('#route-details > .tabs .route-key')].map(e=>e.id)"),['pick-a','pick-b','pick-c','pick-d','add-point']);
     assert.equal(await run("(()=>{const b=byId('add-point').getBoundingClientRect(),p=byId('add-point').querySelector('path').getBoundingClientRect();return Math.abs(b.left+b.width/2-p.left-p.width/2)<.1&&Math.abs(b.top+b.height/2-p.top-p.height/2)<.1})()"),true,'the plus strokes are centered in the button');
     assert.deepEqual(await run("snapshot.via"),[[55.79,49.08],[55.85,49.12]]);
     assert.deepEqual(await run("snapshot.locks"),['test']);

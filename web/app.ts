@@ -127,6 +127,7 @@ function point(k:Key,p:P){
  const name=k.toUpperCase();
  pins[k]=L.marker([p.lat,p.lng],{title:'Перетащи точку '+name,alt:'Точка '+name,draggable:true,autoPan:true,icon:L.divIcon({className:'div-point',html:'<span class="map-point" data-role="'+pointRole(k)+'">'+name+'</span>',iconSize:[32,32],iconAnchor:[16,16]})}).addTo(map)
  pins[k].on('dragstart',()=>{
+  setRouteDetails(true);
   dragState[k]='checking';
   pending?.abort();pending=null;resetSnapshot();removeLine();result.hidden=true;warn('');
   statusEl.textContent='Перетащи точку '+name;
@@ -171,7 +172,7 @@ async function route(fit=true,keepPins=false){
  const sequence=keys.slice(), placements=sequence.map(k=>points[k]!);
  if(Object.values(dragState).some(v=>v!=='ready')){resetSnapshot();removeLine();result.hidden=true;warn('');statusEl.textContent='Подвинь метку ближе к воде.';return}
  pending?.abort();const current=new AbortController();pending=current;
- resetSnapshot();removeLine();result.hidden=true;warn('');statusEl.textContent='Считаю маршрут по воде…';
+ setRouteDetails(true);resetSnapshot();removeLine();result.hidden=true;warn('');statusEl.textContent='Считаю маршрут по воде…';
  try{
   const path:Coord[]=[], stops:Coord[]=[], locks=new Set<string>();
   let total=0;
@@ -322,10 +323,37 @@ function renderTrip(prefix:string,meters:number|null,preferences:TripPreferences
  showTripDouble(prefix+'trip-time-double',double&&minutes!==null&&minutes*2<=Number.MAX_SAFE_INTEGER?tripDuration(minutes*2):null);
  byId(prefix+'trip-summary').hidden=fuelRow.hidden&&timeRow.hidden;
 }
+const routePanel=document.querySelector<HTMLElement>('.panel')!;
+const routeDetails=byId('route-details'), routeDetailsToggle=byId('route-details-toggle');
+const compactRouteScreen=matchMedia('(max-width:600px), (hover:none) and (pointer:coarse) and (max-height:480px)');
+function setRouteDetails(open:boolean){
+ routePanel.dataset.collapsed=String(!open);
+ routeDetailsToggle.setAttribute('aria-expanded',String(open));
+ routeDetailsToggle.setAttribute('aria-label',open?'Свернуть детали маршрута':'Показать детали маршрута');
+ if(!open&&routeDetails.contains(document.activeElement)&&compactRouteScreen.matches)routeDetailsToggle.focus({preventScroll:true});
+}
+routeDetailsToggle.onclick=()=>setRouteDetails(routePanel.dataset.collapsed==='true');
+function finishRoutePanel(){
+ if(!placingRoutePoint)setRouteDetails(false);
+}
+function syncRouteOverview(){
+ const water=snapshot?.distanceM??null, road=roadEnabled?roadMeters:null;
+ for(const [id,label,meters,double] of [
+  ['overview-water','По воде',water,appliedDouble],['overview-road','По дорогам',road,appliedRoadDouble]
+ ] as const){
+  const el=byId(id);
+  el.hidden=meters===null;
+  el.textContent=meters===null?'':label+' · '+tripDistance(Math.round(meters*(double?2:1)))+(double?' туда-обратно':'');
+ }
+ routeDetailsToggle.hidden=water===null&&road===null;
+ byId('overview-credit').hidden=road===null;
+ if(routeDetailsToggle.hidden)setRouteDetails(true);
+}
 function updateTrip(){
  tripButton.dataset.active=String(roadEnabled||rulerEach||appliedDouble||appliedTrip.fuel.enabled||appliedTrip.speed.enabled);
  renderTrip('',snapshot?.distanceM??null,appliedTrip,appliedDouble);
  renderTrip('road-',roadEnabled?roadMeters:null,appliedRoadTrip,appliedRoadDouble);
+ syncRouteOverview();
 }
 tripButton.onclick=()=>{resetTripDraft();tripDialog.showModal();tripButton.setAttribute('aria-expanded','true')};
 tripDialog.addEventListener('close',()=>{if(tripDialog.open)return;resetTripDraft();tripButton.setAttribute('aria-expanded','false');tripButton.focus({preventScroll:true})});
@@ -389,7 +417,7 @@ function drawSnapshot(s:Snapshot){
  byId('distance').textContent=tripDistance(s.distanceM);
  snapshot=s;updateTrip();
  byId('share').hidden=false;clearButton.hidden=false;
- statusEl.textContent='';result.hidden=false;
+ statusEl.textContent='';result.hidden=false;finishRoutePanel();
 }
 function fitRoute(){
  const bounds=line.getBounds();
