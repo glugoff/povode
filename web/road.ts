@@ -4,7 +4,7 @@ let roadEnabled=false;
 let roadActive:RoadKey|null=null;
 let roadPoints:Partial<Record<RoadKey,P>>={};
 let roadPins:Partial<Record<RoadKey,any>>={};
-let roadLine:any, roadPending:AbortController|null=null;
+let roadLine:any, roadPending:AbortController|null=null, roadMeters:number|null=null;
 function pickRoad(k:RoadKey|null){
  roadActive=k;
  for(const key of roadKeys)byId('road-'+key).setAttribute('aria-pressed',String(key===k));
@@ -39,7 +39,7 @@ function addRoadPoint(){
 function invalidateRoad(){
  roadPending?.abort();roadPending=null;
  if(roadLine){map.removeLayer(roadLine);roadLine=null}
- byId('road-distance').hidden=true;
+ roadMeters=null;byId('road-distance').hidden=true;updateTrip();
 }
 function clearRoad(){
  invalidateRoad();
@@ -104,7 +104,7 @@ async function calculateRoad(fit:boolean){
     const [lat,lng]=v.points![i];roadPoints[key]={lat,lng};roadPins[key]?.setLatLng([lat,lng]);
    });
   }
-  distance.textContent=tripDistance(Math.round(v.distanceM));distance.hidden=false;status.textContent='';
+  roadMeters=v.distanceM;distance.textContent=tripDistance(Math.round(roadMeters));distance.hidden=false;status.textContent='';updateTrip();
   if(fit){
    const bounds=roadLine.getBounds();
    if(line)bounds.extend(line.getBounds());

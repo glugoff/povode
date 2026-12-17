@@ -2,12 +2,12 @@
 .distance-pair,.trip-pair{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;min-width:0}
 .panel{--trip-number-size:clamp(24px,6.6vw,30px)}
 @media(hover:hover) and (pointer:fine){.panel{--trip-number-size:26px}}
-.panel :is(#distance,#trip-fuel-value,#trip-time-value,.trip-extra){
+.panel :is(#distance,#trip-fuel-value,#trip-time-value,#road-trip-fuel-value,#road-trip-time-value,.trip-extra){
  font-size:var(--trip-number-size);font-weight:500;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere
 }
 .panel .trip-extra{color:#075d66}
 .trip-label{display:block;color:#38525a;font-size:13px;margin:2px 0}
-#trip-fuel-row:not([hidden])+#trip-time-row:not([hidden]){margin-top:5px}#status,#notice{margin:9px 0 0;line-height:1.4}#notice{color:#8a3f14}.leaflet-control-attribution{font-size:10px!important}@media(max-width:600px){.panel{left:8px;max-width:calc(100% - 16px);bottom:max(22px,calc(env(safe-area-inset-bottom) + 16px));padding:11px}.tabs button{flex:1}.tabs #clear{flex:0}.tabs button{touch-action:manipulation}}
+:is(#trip-fuel-row,#road-trip-fuel-row):not([hidden])+:is(#trip-time-row,#road-trip-time-row):not([hidden]){margin-top:5px}#status,#notice{margin:9px 0 0;line-height:1.4}#notice{color:#8a3f14}.leaflet-control-attribution{font-size:10px!important}@media(max-width:600px){.panel{left:8px;max-width:calc(100% - 16px);bottom:max(22px,calc(env(safe-area-inset-bottom) + 16px));padding:11px}.tabs button{flex:1}.tabs #clear{flex:0}.tabs button{touch-action:manipulation}}
 /* Overlap raster edges by one device-independent pixel so fractional transforms cannot expose the map behind them. */
 .route-basemap img.leaflet-tile{width:257px!important;height:257px!important;image-rendering:auto;mix-blend-mode:normal}
 
@@ -59,13 +59,13 @@
 .trip-field input:disabled{background:#f0f6f4;border-color:#e4eeec;pointer-events:none;caret-color:transparent;-webkit-user-select:none;user-select:none}
 .trip-field:has(input:disabled){cursor:pointer}
 .trip-field input[aria-invalid=true]{border-color:#9f471c}
-#trip-hint{margin:8px 0 0;color:#8a3f14;font-size:13px}
-#trip-summary:not([hidden]){contain:inline-size;display:flex;align-items:center;gap:8px;margin-top:7px;padding-top:5px;border-top:1px solid #e4eeec;font-size:13px;line-height:1.45}
-#trip-summary:not([hidden]):has(.trip-extra:not([hidden])){contain:none}
-#trip-values{min-width:0;flex:1;overflow-wrap:anywhere}
-#trip-values strong{color:#075d66}
-#trip-reset{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:9px;color:#0e666c;background:#f0f6f4}
-#trip-reset:hover{background:#d5efeb}
+.trip-validation{margin:8px 0 0;color:#8a3f14;font-size:13px}
+:is(#trip-summary,#road-trip-summary):not([hidden]){contain:inline-size;display:flex;align-items:center;gap:8px;margin-top:7px;padding-top:5px;border-top:1px solid #e4eeec;font-size:13px;line-height:1.45}
+:is(#trip-summary,#road-trip-summary):not([hidden]):has(.trip-extra:not([hidden])){contain:none}
+.trip-result-values{min-width:0;flex:1;overflow-wrap:anywhere}
+.trip-result-values strong{color:#075d66}
+.trip-result-reset{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:9px;color:#0e666c;background:#f0f6f4}
+.trip-result-reset:hover{background:#d5efeb}
 .trip-actions{display:flex;justify-content:space-between;gap:8px;margin-top:12px}
 #trip-reset-draft{min-height:44px;padding:8px 14px;border-radius:9px;color:#0e666c}
 #trip-ok{min-height:44px;min-width:76px;padding:8px 18px;border-radius:9px;background:#075d66;color:#fff;font-weight:600}
@@ -122,3 +122,5 @@
 #road-status{contain:inline-size;overflow-wrap:anywhere;font-size:13px;margin:5px 0 0}
 #road-status:empty{margin:0}
 .road-credit{font-size:10px;color:#38525a;margin:5px 0 0}
+
+#road-panel .trip-extra,#road-panel .trip-result-values strong{color:#68430f}

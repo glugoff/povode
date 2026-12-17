@@ -385,6 +385,23 @@ try{
     await until("!byId('road-distance').hidden && roadLine.getLayers().length===2");
     assert.deepEqual(await run("window.roadBody"),{a:{lat:55.8,lng:49.1},b:{lat:55.81,lng:49.11}});
     assert.equal(await run("JSON.stringify(snapshot)"),water,'road calculation does not change the water route');
+    const waterTrip=await run("JSON.stringify([appliedTrip,appliedDouble])");
+    assert.equal(await run("byId('road-trip-summary').hidden"),true);
+    await tap('#trip-settings',mobile);
+    await tap('#road-fuel-on',mobile);
+    await input('road-fuel-rate','10');
+    await tap('#road-time-on',mobile);
+    await input('road-speed','60');
+    await tap('#road-double',mobile);
+    await tap('#trip-ok',mobile);
+    const roadValues=()=>run("['road-trip-fuel-value','road-trip-time-value','road-distance-double','road-trip-fuel-double','road-trip-time-double'].map(id=>byId(id).textContent)");
+    assert.deepEqual(await roadValues(),['0,17 л','2 мин','×2 = 3,4 км','×2 = 0,34 л','×2 = 3 мин']);
+    assert.equal(await run("JSON.stringify([appliedTrip,appliedDouble])"),waterTrip);
+    assert.equal(await run("window.roadCalls"),1,'changing road estimates does not recalculate the route');
+    await tap('#road-trip-reset',mobile);
+    assert.equal(await run("byId('road-trip-summary').hidden && byId('road-distance-double').hidden && !!roadLine && !!snapshot"),true);
+    assert.equal(await run("JSON.stringify([appliedTrip,appliedDouble])"),waterTrip);
+
     assert.equal(await run("document.querySelector('.water-heading').textContent"),'По воде');
     assert.equal(await run("document.querySelector('.road-heading').textContent"),'По дорогам');
     await tap('#road-add',mobile);

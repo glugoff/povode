@@ -240,10 +240,18 @@ const tripDouble=byId('trip-double') as HTMLInputElement;
 const roadEnabledInput=byId('road-enabled') as HTMLInputElement;
 const rulerEachInput=byId('ruler-each') as HTMLInputElement;
 let appliedDouble=false;
+const roadDoubleInput=byId('road-double') as HTMLInputElement;
+let appliedRoadDouble=false;
 const tripKeys=['fuel','speed'] as const;
 const tripFields={fuel:{toggle:fuelOn,input:fuelRate},speed:{toggle:timeOn,input:speed}};
 type TripPreferences=Record<typeof tripKeys[number],{enabled:boolean,value:string}>;
-let appliedTrip:TripPreferences={fuel:{enabled:false,value:''},speed:{enabled:false,value:''}};
+function blankTrip():TripPreferences{return {fuel:{enabled:false,value:''},speed:{enabled:false,value:''}}}
+let appliedTrip=blankTrip(), appliedRoadTrip=blankTrip();
+const roadTripFields={
+ fuel:{toggle:byId('road-fuel-on') as HTMLInputElement,input:byId('road-fuel-rate') as HTMLInputElement},
+ speed:{toggle:byId('road-time-on') as HTMLInputElement,input:byId('road-speed') as HTMLInputElement}
+};
+const allTripFields=[...Object.values(tripFields),...Object.values(roadTripFields)];
 const tripNumber=new Intl.NumberFormat('ru',{maximumFractionDigits:2});
 function positiveDecimal(raw:string){
  const value=raw.trim().replace(',','.');
@@ -251,28 +259,35 @@ function positiveDecimal(raw:string){
  const n=Number(value);
  return n>0&&Number.isFinite(n)?n:null;
 }
-function reviewTripDraft(submitting=false){
+function validateTripFields(fields:typeof tripFields,hintId:string,submitting:boolean){
  let invalid:HTMLInputElement|undefined;
  for(const key of tripKeys){
-  const {toggle,input}=tripFields[key];
+  const {toggle,input}=fields[key];
   input.disabled=!toggle.checked;
   const bad=toggle.checked&&positiveDecimal(input.value)===null;
   if(bad&&(submitting||input.value.trim()))input.setAttribute('aria-invalid','true');
   else input.removeAttribute('aria-invalid');
   if(bad&&!invalid)invalid=input;
  }
- const hint=byId('trip-hint');
+ const hint=byId(hintId);
  hint.hidden=!invalid;
  hint.textContent=invalid?'Введи число больше нуля.':'';
  return invalid;
 }
+function reviewTripDraft(submitting=false){
+ const water=validateTripFields(tripFields,'trip-hint',submitting);
+ const road=validateTripFields(roadTripFields,'road-trip-hint',submitting);
+ return water||road;
+}
 function resetTripDraft(){
- tripDouble.checked=appliedDouble;
+ tripDouble.checked=appliedDouble;roadDoubleInput.checked=appliedRoadDouble;
  rulerEachInput.checked=rulerEach;roadEnabledInput.checked=roadEnabled;
- for(const key of tripKeys){
-  const {toggle,input}=tripFields[key];
-  toggle.checked=appliedTrip[key].enabled;
-  input.value=appliedTrip[key].value;
+ for(const [fields,preferences] of [[tripFields,appliedTrip],[roadTripFields,appliedRoadTrip]] as const){
+  for(const key of tripKeys){
+   const {toggle,input}=fields[key];
+   toggle.checked=preferences[key].enabled;
+   input.value=preferences[key].value;
+  }
  }
  reviewTripDraft();
 }
@@ -291,26 +306,30 @@ function showTripDouble(id:string,value:string|null){
  el.hidden=value===null;
  el.textContent=value===null?'':'×2 = '+value;
 }
-function updateTrip(){
- const fuel=appliedTrip.fuel.enabled?positiveDecimal(appliedTrip.fuel.value):null;
- const velocity=appliedTrip.speed.enabled?positiveDecimal(appliedTrip.speed.value):null;
- tripButton.dataset.active=String(roadEnabled||rulerEach||appliedDouble||appliedTrip.fuel.enabled||appliedTrip.speed.enabled);
- showTripDouble('distance-double',appliedDouble&&snapshot?tripDistance(snapshot.distanceM*2):null);
- const km=snapshot?snapshot.distanceM/1000:null;
+function renderTrip(prefix:string,meters:number|null,preferences:TripPreferences,double:boolean){
+ const fuel=preferences.fuel.enabled?positiveDecimal(preferences.fuel.value):null;
+ const velocity=preferences.speed.enabled?positiveDecimal(preferences.speed.value):null;
+ showTripDouble(prefix+'distance-double',double&&meters!==null?tripDistance(Math.round(meters*2)):null);
+ const km=meters===null?null:meters/1000;
  const liters=km!==null&&fuel!==null?km*fuel/100:null;
  const minutes=km!==null&&velocity!==null?km/velocity*60:null;
- const fuelRow=byId('trip-fuel-row'), timeRow=byId('trip-time-row');
+ const fuelRow=byId(prefix+'trip-fuel-row'), timeRow=byId(prefix+'trip-time-row');
  fuelRow.hidden=liters===null||!Number.isFinite(liters);
  timeRow.hidden=minutes===null||!Number.isFinite(minutes)||minutes>Number.MAX_SAFE_INTEGER;
- if(liters!==null&&!fuelRow.hidden)byId('trip-fuel-value').textContent=tripLiters(liters);
- if(minutes!==null&&!timeRow.hidden)byId('trip-time-value').textContent=tripDuration(minutes);
- showTripDouble('trip-fuel-double',appliedDouble&&liters!==null&&Number.isFinite(liters*2)?tripLiters(liters*2):null);
- showTripDouble('trip-time-double',appliedDouble&&minutes!==null&&minutes*2<=Number.MAX_SAFE_INTEGER?tripDuration(minutes*2):null);
- byId('trip-summary').hidden=fuelRow.hidden&&timeRow.hidden;
+ if(liters!==null&&!fuelRow.hidden)byId(prefix+'trip-fuel-value').textContent=tripLiters(liters);
+ if(minutes!==null&&!timeRow.hidden)byId(prefix+'trip-time-value').textContent=tripDuration(minutes);
+ showTripDouble(prefix+'trip-fuel-double',double&&liters!==null&&Number.isFinite(liters*2)?tripLiters(liters*2):null);
+ showTripDouble(prefix+'trip-time-double',double&&minutes!==null&&minutes*2<=Number.MAX_SAFE_INTEGER?tripDuration(minutes*2):null);
+ byId(prefix+'trip-summary').hidden=fuelRow.hidden&&timeRow.hidden;
+}
+function updateTrip(){
+ tripButton.dataset.active=String(roadEnabled||rulerEach||appliedDouble||appliedTrip.fuel.enabled||appliedTrip.speed.enabled);
+ renderTrip('',snapshot?.distanceM??null,appliedTrip,appliedDouble);
+ renderTrip('road-',roadEnabled?roadMeters:null,appliedRoadTrip,appliedRoadDouble);
 }
 tripButton.onclick=()=>{resetTripDraft();tripDialog.showModal();tripButton.setAttribute('aria-expanded','true')};
 tripDialog.addEventListener('close',()=>{if(tripDialog.open)return;resetTripDraft();tripButton.setAttribute('aria-expanded','false');tripButton.focus({preventScroll:true})});
-for(const {toggle,input} of Object.values(tripFields)){
+for(const {toggle,input} of allTripFields){
  toggle.addEventListener('change',()=>reviewTripDraft());
  input.addEventListener('input',()=>reviewTripDraft());
  input.closest('label')!.addEventListener('click',event=>{
@@ -323,18 +342,20 @@ for(const {toggle,input} of Object.values(tripFields)){
  });
 }
 byId('trip-reset-draft').onclick=()=>{
- tripDouble.checked=false;rulerEachInput.checked=false;roadEnabledInput.checked=false;
- for(const {toggle,input} of Object.values(tripFields)){toggle.checked=false;input.value=''}
+ tripDouble.checked=false;roadDoubleInput.checked=false;rulerEachInput.checked=false;roadEnabledInput.checked=false;
+ for(const {toggle,input} of allTripFields){toggle.checked=false;input.value=''}
  reviewTripDraft();
 };
 byId('trip-apply').addEventListener('submit',event=>{
  const invalid=reviewTripDraft(true);
  if(invalid){event.preventDefault();invalid.focus();return}
  for(const key of tripKeys){
-  const {toggle,input}=tripFields[key];
-  appliedTrip[key]={enabled:toggle.checked,value:input.value.trim()};
+  for(const [fields,preferences] of [[tripFields,appliedTrip],[roadTripFields,appliedRoadTrip]] as const){
+   const {toggle,input}=fields[key];
+   preferences[key]={enabled:toggle.checked,value:input.value.trim()};
+  }
  }
- appliedDouble=tripDouble.checked;
+ appliedDouble=tripDouble.checked;appliedRoadDouble=roadDoubleInput.checked;
  if(rulerEach!==rulerEachInput.checked){rulerEach=rulerEachInput.checked;drawRuler()}
  setRoadEnabled(roadEnabledInput.checked);
  updateTrip();
@@ -342,6 +363,11 @@ byId('trip-apply').addEventListener('submit',event=>{
 byId('trip-reset').onclick=()=>{
  appliedDouble=false;
  for(const key of tripKeys)appliedTrip[key].enabled=false;
+ resetTripDraft();updateTrip();tripButton.focus({preventScroll:true});
+};
+byId('road-trip-reset').onclick=()=>{
+ appliedRoadDouble=false;
+ for(const key of tripKeys)appliedRoadTrip[key].enabled=false;
  resetTripDraft();updateTrip();tripButton.focus({preventScroll:true});
 };
 updateTrip();
