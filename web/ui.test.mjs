@@ -667,6 +667,8 @@ try{
     await tap('#mark-save',mobile);
     await until("!byId('mark-dialog').open && mapMarks.length===1");
     assert.equal(await run("document.querySelector('.map-note-label').textContent"),'<b>Лагерь</b>');
+    assert.equal(await run("(()=>{const r=document.querySelector('.map-note-label').getBoundingClientRect();return r.width>65&&r.height<38})()"),true,'short marker labels are horizontal');
+    assert.equal(await run("(()=>{const original=mapMarks[0].label;mapMarks[0].label='Длинная подпись для проверки переноса слов на карте';renderMapMarks();const r=document.querySelector('.map-note-label').getBoundingClientRect();mapMarks[0].label=original;renderMapMarks();return r.width<=160&&r.width>65&&r.height>=38})()"),true,'long marker labels wrap at the width limit');
     assert.equal(await run("!document.querySelector('.map-note-label b') && !points.a && !roadPoints.a"),true);
     await tap('#trip-settings',mobile);
     assert.equal(await run("marksEnabledInput.checked"),true);

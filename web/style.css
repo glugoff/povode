@@ -231,7 +231,7 @@
 .mark-placement.leaflet-grab,.mark-placement .leaflet-interactive{cursor:crosshair}
 .map-note-dot,.mark-key{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#963458;color:#fff;font-size:12px;font-weight:700}
 .map-note-dot{width:24px;height:24px;border:2px solid #fff;box-shadow:0 2px 6px #0004}
-.leaflet-tooltip.map-note-label{white-space:normal;overflow-wrap:anywhere;max-width:min(160px,36vw);color:#742943;border-color:#dfaabd;font-weight:600;pointer-events:none}
+.leaflet-tooltip.map-note-label{width:max-content;white-space:normal;overflow-wrap:anywhere;max-width:min(160px,36vw);color:#742943;border-color:#dfaabd;font-weight:600;pointer-events:none}
 #mark-dialog{width:min(23rem,calc(100% - 24px));padding:16px 18px;border:1px solid #e4eeec;border-radius:17px;color:#172e35;background:#fff;box-shadow:0 12px 42px #12303d36}
 #mark-dialog::backdrop{background:#102a35a0}
 #mark-dialog h2{margin:0;font-size:20px}

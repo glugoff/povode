@@ -38,7 +38,7 @@ function renderMapMarks(){
   const pin=L.marker([mark.lat,mark.lng],{draggable:true,autoPan:true,bubblingMouseEvents:false,
    title:mark.label,alt:'Метка: '+mark.label,
    icon:L.divIcon({className:'div-point',html:'<span class="map-note-dot">М</span>',iconSize:[24,24],iconAnchor:[12,12]})});
-  pin.bindTooltip(label,{permanent:true,interactive:false,direction:'right',offset:[9,0],className:'map-note-label'});
+  pin.bindTooltip(label,{permanent:true,interactive:false,direction:'auto',offset:[9,0],className:'map-note-label'});
   pin.on('click',()=>editMapMark(mark,mark,pin.getElement()));
   pin.on('dragstart',cancelMarkPlacement);
   pin.on('dragend',()=>{
