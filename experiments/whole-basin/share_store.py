@@ -16,6 +16,43 @@ ID = re.compile(r"[A-Za-z0-9_-]{16}\Z")
 MAX_BODY = 1024 * 1024
 MAX_POINTS = 25000
 MAX_DB = 256 * 1024 * 1024
+NUMBER = re.compile(r"(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)\Z")
+COORDINATE = re.compile(r"-?[0-9]{1,3}(?:\.[0-9]{1,5})?\Z")
+TOGGLES = {"double", "roads", "roadDouble", "ruler", "rulerEach"}
+NUMBERS = {"fuel", "speed", "fuelPrice", "roadFuel", "roadSpeed", "roadFuelPrice"}
+COORDINATES = {"via": (1, 24), "roadVia": (2, 26), "line": (1, 100)}
+
+def validate_options(raw):
+    if not isinstance(raw, dict):
+        raise ValueError()
+    clean = {}
+    for key, value in sorted(raw.items()):
+        if not isinstance(value, str) or not value:
+            raise ValueError()
+        if key in TOGGLES:
+            if value != "1":
+                raise ValueError()
+        elif key in NUMBERS:
+            if len(value) > 12 or not NUMBER.fullmatch(value) or float(value) <= 0:
+                raise ValueError()
+        elif key in COORDINATES:
+            min_points, max_points = COORDINATES[key]
+            if len(value) > 2400:
+                raise ValueError()
+            parts = value.split(";")
+            if not min_points <= len(parts) <= max_points:
+                raise ValueError()
+            for item in parts:
+                pair = item.split(",")
+                if (len(pair) != 2 or not all(COORDINATE.fullmatch(p) for p in pair)
+                        or abs(float(pair[0])) > 90 or abs(float(pair[1])) > 180):
+                    raise ValueError()
+        else:
+            raise ValueError()
+        clean[key] = value
+    if "roadVia" in clean and clean.get("roads") != "1":
+        raise ValueError()
+    return clean
 
 def location(p):
     return (isinstance(p, list) and len(p) == 2
@@ -25,6 +62,11 @@ def location(p):
 def encode(value):
     if not isinstance(value, dict):
         raise ValueError()
+    options = validate_options(value.get("options", {}))
+    if "route" not in value:
+        if options.get("roads") != "1" or "roadVia" not in options or "via" in options:
+            raise ValueError()
+        return json.dumps({"options": options}, separators=(",", ":"), allow_nan=False).encode("utf-8")
     line = value.get("route")
     a, b, distance = (value.get(key) for key in ("a", "b", "distanceM"))
     if (not isinstance(line, list) or not 2 <= len(line) <= MAX_POINTS
@@ -35,8 +77,10 @@ def encode(value):
     if not isinstance(locks, list) or len(locks) > 64 or any(
             not isinstance(x, str) or len(x) > 160 for x in locks):
         raise ValueError()
-    return json.dumps(dict(route=line, a=a, b=b, distanceM=distance, locks=locks),
-                      separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+    stored = dict(route=line, a=a, b=b, distanceM=distance, locks=locks)
+    if options:
+        stored["options"] = options
+    return json.dumps(stored, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
 
 def open_store(path, *, check_same_thread=True):
     db = sqlite3.connect(path, timeout=3, check_same_thread=check_same_thread)
@@ -94,7 +138,9 @@ class Handler(BaseHTTPRequestHandler):
         if size <= 0:
             return self.json(400, {"code": "bad_snapshot"})
         try:
-            payload = encode(json.loads(self.rfile.read(size)))
+            snapshot = json.loads(self.rfile.read(size))
+            payload = encode(snapshot)
+            result = {"optionsStored": True} if snapshot.get("options") else {}
         except (ValueError, TypeError, RecursionError, TimeoutError):
             return self.json(400, {"code": "bad_snapshot"})
         if len(payload) > MAX_BODY:
@@ -103,7 +149,7 @@ class Handler(BaseHTTPRequestHandler):
         digest = hashlib.sha256(payload).digest()
         row = db.execute("SELECT id FROM shares WHERE digest=?", (digest,)).fetchone()
         if row is not None:
-            return self.json(200, {"id": row[0]})
+            return self.json(200, {"id": row[0], **result})
         now = time.monotonic()
         writes = self.server.writes
         while writes and writes[0] <= now - 60:
@@ -120,7 +166,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(507, {"code": "store_full"})
             return self.json(503, {"code": "store_unavailable"})
         writes.append(now)
-        self.json(201, {"id": route_id})
+        self.json(201, {"id": route_id, **result})
 
 class ShareServer(HTTPServer):
     def handle_error(self, request, client_address):

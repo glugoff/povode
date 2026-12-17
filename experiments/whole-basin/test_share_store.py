@@ -38,6 +38,25 @@ class SharedRoutes(unittest.TestCase):
                 self.assertEqual(request(value=dict(source, route=[[0, 0]]))[0], 400)
                 self.assertEqual(request(value=dict(source, distanceM=float("nan")))[0], 400)
                 self.assertEqual(request(value=dict(source, locks=["x"*161]))[0], 400)
+                options = {"roadVia": "55.8,49.1;55.81,49.11", "roads": "1",
+                           "fuel": "30", "fuelPrice": "65", "roadDouble": "1",
+                           "via": "55.79,49.01", "line": "55.8,49.1", "rulerEach": "1"}
+                mixed = dict(source, options=options)
+                status, combined = request(value=mixed)
+                self.assertEqual(status, 201)
+                self.assertTrue(combined["optionsStored"])
+                self.assertNotEqual(shared["id"], combined["id"])
+                self.assertEqual(request("/" + combined["id"]), (200, mixed))
+                self.assertEqual(request(value=dict(source, options=dict(reversed(list(options.items()))))),
+                                 (200, combined))
+                road_only = {"options": {"roads": "1", "roadVia": options["roadVia"]}}
+                status, road = request(value=road_only)
+                self.assertEqual(status, 201)
+                self.assertEqual(request("/" + road["id"]), (200, road_only))
+                for bad in ({"roads": "1"}, {"roads": "1", "roadVia": "1,2"},
+                            {"roads": "1", "roadVia": "1,2;91,0"}, {"fuel": "NaN"},
+                            {"line": "1,2;" * 1000}, {"unknown": "arbitrary"}):
+                    self.assertEqual(request(value={"options": bad})[0], 400)
                 dest = Path(tmp) / "backup.sqlite"
                 backup(path,dest)
             finally:
@@ -48,6 +67,8 @@ class SharedRoutes(unittest.TestCase):
             try:
                 url = "http://127.0.0.1:" + str(restored.server_port) + "/api/shared"
                 self.assertEqual(request("/" + shared["id"]), (200, source))
+                self.assertEqual(request("/" + combined["id"]), (200, mixed))
+                self.assertEqual(request("/" + road["id"]), (200, road_only))
             finally:
                 restored.shutdown()
                 restored.server_close()

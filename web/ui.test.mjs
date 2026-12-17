@@ -1,5 +1,6 @@
 
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {createServer} from 'node:http';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
@@ -12,7 +13,11 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let pageURL=process.env.UI_URL;
 const types={'.html':'text/html; charset=utf-8','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png'};
 let testSnapshot;
-const testShareID='SharedTestRoute1';
+const versions=new Map();
+const shortPattern=/#r=[A-Za-z0-9_-]{16}$/;
+const optionsFor=async link=>new URLSearchParams(process.env.UI_URL?
+ (await (await fetch(new URL('/api/shared/'+new URL(link).hash.slice(3),link))).json()).options:
+ versions.get(new URL(link).hash.slice(3)).options);
 const testServer=createServer(async(req,res)=>{
  const pathname=new URL(req.url,'http://localhost').pathname;
  if(pathname==='/api/snap'){
@@ -31,10 +36,12 @@ const testServer=createServer(async(req,res)=>{
  if(pathname==='/api/shared'&&req.method==='POST'){
   let body='';for await(const chunk of req)body+=chunk;
   testSnapshot=JSON.parse(body);
-  res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({id:testShareID}));return;
+  const id=createHash('sha256').update(body).digest('base64url').slice(0,16);
+  versions.set(id,testSnapshot);
+  res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({id,optionsStored:!!testSnapshot.options}));return;
  }
- if(pathname==='/api/shared/'+testShareID&&testSnapshot){
-  res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(testSnapshot));return;
+ if(pathname.startsWith('/api/shared/')&&versions.has(pathname.slice(12))){
+  res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(versions.get(pathname.slice(12))));return;
  }
  const staticPath=pathname==='/'?'index.html':pathname.slice(1);
  if(!/^[a-zA-Z0-9./-]+$/.test(staticPath)||staticPath.split('/').includes('..')){res.writeHead(400).end();return}
@@ -284,12 +291,17 @@ try{
     await tap('#trip-fuel-on',mobile);
     await tap('#trip-ok',mobile);
     const fuelOnly=await copy();
-    assert.equal(fuelOnly,legacy+'&fuel=12.5');
+    assert.match(fuelOnly,shortPattern);
+    assert.notEqual(fuelOnly,legacy);
+    assert.equal((await optionsFor(fuelOnly)).get('fuel'),'12.5');
+    assert.equal(await copy(),fuelOnly,'identical shares match');
     await tap('#trip-settings',mobile);
     await tap('#trip-time-on',mobile);
     await tap('#trip-ok',mobile);
     const base=await copy();
-    assert.equal(base,legacy+'&fuel=12.5&speed=12');
+    assert.match(base,shortPattern);
+    assert.notEqual(base,fuelOnly);
+    assert.equal((await optionsFor(base)).get('speed'),'12');
     await tap('#trip-settings',mobile);
     assert.equal(await run("byId('trip-cost-row').hidden"),true,'price is optional');
     await input('trip-fuel-price','-1');
@@ -339,7 +351,8 @@ try{
     assert.equal(routeGets,beforeRuler,'ruler taps do not recalculate water routing');
     assert.deepEqual(await run("readRuler('1,2;91,0')"),[]);
     const shared=await copy();
-    assert.equal(shared,base+'&fuelPrice=60.5&double=1&line='+encodeURIComponent(ruler)+'&rulerEach=1');
+    assert.match(shared,shortPattern);
+    assert.deepEqual(Object.fromEntries(await optionsFor(shared)),{fuel:'12.5',speed:'12',fuelPrice:'60.5',double:'1',line:ruler,rulerEach:'1'});
     sharedGets=0;routeGets=0;
     // A new navigation with no cookies and a cold JS context must load the same snapshot.
     await rpc('Network.clearBrowserCookies');
@@ -486,13 +499,16 @@ try{
       return run("window.combinedLink");
      };
      const mixed=await copyRoute('#share');
-     const params=new URLSearchParams(new URL(mixed).hash.slice(1));
+     assert.match(mixed,shortPattern);
+     const params=await optionsFor(mixed);
      assert.equal(params.get('roadVia'),'55.8,49.1;55.81,49.11;55.82,49.12');
      for(const [key,value] of Object.entries({fuel:'12',fuelPrice:'55',double:'1',roads:'1',roadFuel:'10',roadFuelPrice:'65',roadSpeed:'60',roadDouble:'1',rulerEach:'1'}))assert.equal(params.get(key),value,key);
      await tap('#clear',mobile);
      assert.equal(await run("!snapshot && !byId('road-share').hidden"),true);
      const roadOnly=await copyRoute('#road-share');
-     assert.equal(new URLSearchParams(new URL(roadOnly).hash.slice(1)).has('r'),false);
+     assert.match(roadOnly,shortPattern);
+     assert.equal((await optionsFor(roadOnly)).get('roadVia'),params.get('roadVia'));
+     assert.notEqual(roadOnly,mixed);
      for(const shared of [roadOnly,mixed]){
       await rpc('Page.navigate',{url:'about:blank'});
       await until("location.href==='about:blank'");
@@ -563,7 +579,8 @@ try{
     await tap('#share',mobile);
     await until("!!window.multiLink && !byId('share').hasAttribute('aria-busy')");
     const url=await run("window.multiLink");
-    assert.equal(new URLSearchParams(new URL(url).hash.slice(1)).get('via'),'55.79,49.08;55.85,49.12');
+    assert.match(url,shortPattern);
+    assert.equal((await optionsFor(url)).get('via'),'55.79,49.08;55.85,49.12');
     assert.equal(testSnapshot.via,undefined,'old server payload format is preserved');
     routeGets=0;
     await rpc('Page.navigate',{url:'about:blank'});

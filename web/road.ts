@@ -50,7 +50,8 @@ function clearRoad(){
  byId('road-extra').replaceChildren();(byId('road-add') as HTMLButtonElement).disabled=false;refreshRoadRoles();
  byId('road-clear').hidden=true;
  byId('road-status').textContent='';
- if(!snapshot&&new URLSearchParams(location.hash.slice(1)).get('roads')==='1')history.replaceState(null,'',location.pathname+location.search);
+ const params=new URLSearchParams(location.hash.slice(1));
+ if(!snapshot&&(params.get('roads')==='1'||params.has('r')))history.replaceState(null,'',location.pathname+location.search);
 }
 function setRoadEnabled(on:boolean){
  if(on===roadEnabled)return;

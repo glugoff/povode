@@ -307,7 +307,7 @@ byId('locate').onclick=()=>{
 
 type Snapshot={route:Coord[],a:Coord,b:Coord,via?:Coord[],distanceM:number,locks:string[]};
 const idPattern=/^[A-Za-z0-9_-]{16}$/;
-let snapshot:Snapshot|null=null, savedLink:string|null=null, sending=false;
+let snapshot:Snapshot|null=null, savedLink:{options:string,url:string}|null=null, sending=false;
 let toastTimer:number|undefined;
 
 const tripButton=byId('trip-settings'), tripDialog=byId('trip-dialog') as HTMLDialogElement;
@@ -545,17 +545,20 @@ function fitRoute(){
  rulerPoints.forEach(p=>bounds.extend(p));
  map.fitBounds(bounds,{paddingTopLeft:[24,35],paddingBottomRight:[62,document.querySelector('.panel')!.clientHeight+60],maxZoom:16,animate:false});
 }
-async function saveLink(s:Snapshot){
- if(savedLink&&snapshot===s)return savedLink;
- const {via,...stored}=s;
- const res=await fetch('/api/shared',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(stored)});
- const payload=await res.json() as {id?:string,code?:string};
- if(!res.ok||!payload.id||!idPattern.test(payload.id)){
+async function saveLink(s:Snapshot|null,params:URLSearchParams){
+ params.sort();
+ const optionsKey=params.toString();
+ if(savedLink?.options===optionsKey&&snapshot===s)return savedLink.url;
+ const options=Object.fromEntries(params);
+ const stored=s?{route:s.route,a:s.a,b:s.b,distanceM:s.distanceM,locks:s.locks}:null;
+ const res=await fetch('/api/shared',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...stored,...(optionsKey?{options}:{})})});
+ const payload=await res.json() as {id?:string,code?:string,optionsStored?:boolean};
+ if(!res.ok||!payload.id||!idPattern.test(payload.id)||(optionsKey&&!payload.optionsStored)){
   const messages:Record<string,string>={too_large:'Этот маршрут слишком длинный для ссылки.',store_full:'Хранилище ссылок заполнено.',save_busy:'Слишком много сохранений. Попробуй чуть позже.'};
   throw new Error(messages[payload.code||'']||'Не удалось сохранить ссылку. Попробуй ещё раз.');
  }
  const url=new URL('/',location.origin);url.hash='r='+payload.id;
- if(snapshot===s)savedLink=url.href;
+ if(snapshot===s)savedLink={options:optionsKey,url:url.href};
  return url.href;
 }
 const linkDialog=byId('link-dialog') as HTMLDialogElement;
@@ -611,13 +614,7 @@ async function copyShare(trigger:HTMLElement){
  if(rulerPoints.length)trip.set('line',rulerPoints.map(p=>p.join(',')).join(';'));
  else if(rulerActive)trip.set('ruler','1');
  if(rulerEach)trip.set('rulerEach','1');
- const link=(s?saveLink(s):Promise.resolve(new URL('/',location.origin).href)).then(base=>{
-  const url=new URL(base);
-  const params=new URLSearchParams(url.hash.slice(1));
-  trip.forEach((value,key)=>params.set(key,value));
-  url.hash=params.toString();
-  return url.href;
- });
+ const link=saveLink(s,trip);
  // Start the clipboard operation in the click handler for browsers that
  // require user activation even while the network response is pending.
  let copied:Promise<boolean>;
@@ -660,16 +657,28 @@ async function openShared(){
  try{
   const res=await fetch('/api/shared/'+id,{signal:current.signal});
   if(!res.ok)throw new Error(res.status===404?'Сохранённый маршрут не найден.':'Не удалось открыть маршрут. Попробуй ещё раз.');
-  const s=await res.json() as Snapshot;
+  const shared=await res.json() as Partial<Snapshot>&{options?:Record<string,string>};
   if(pending!==current)return;
-  const via=readRuler(params.get('via'));
+  const options=shared.options!==undefined?new URLSearchParams(shared.options):new URLSearchParams(params);
+  options.delete('r');options.sort();
+  const url=new URL('/#r='+id,location.origin).href;
+  const short=shared.options!==undefined||!options.toString();
+  if(!shared.route){
+   if(options.get('roads')!=='1')throw new Error('В ссылке нет маршрута.');
+   statusEl.textContent='';
+   restoreMapOptions(options);
+   if(short)savedLink={options:options.toString(),url};
+   return;
+  }
+  const s=shared as Snapshot;
+  const via=readRuler(options.get('via'));
   s.via=via.length<=routeKeys.length-2?via:[];
   const stops=[s.a,...s.via,s.b];
   for(let i=2;i<stops.length;i++)appendPoint();
   stops.forEach(([lat,lng],i)=>point(keys[i],{lat,lng}));
   pick(keys[keys.length-1]);
-  restoreMapOptions(params);
-  drawSnapshot(s);savedLink=new URL('/#r='+id,location.origin).href;
+  restoreMapOptions(options);
+  drawSnapshot(s);if(short)savedLink={options:options.toString(),url};
   if(s.locks.length)warn('Через шлюз: '+s.locks.join(', ')+'. Доступность не проверяется.');
   fitRoute();
  }catch(e){if(pending===current&&!current.signal.aborted)statusEl.textContent=e instanceof Error?e.message:'Не удалось открыть маршрут.'}
