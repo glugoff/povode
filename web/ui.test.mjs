@@ -67,7 +67,7 @@ try{
    return o.result.value;
   };
   const tap=async(sel,mobile)=>{
-   const [x,y]=await run("(()=>{const r=document.querySelector("+JSON.stringify(sel)+").getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()");
+   const [x,y]=await run("(()=>{const e=document.querySelector("+JSON.stringify(sel)+");if(e.closest('#trip-dialog'))e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()");
    if(mobile){
     await rpc('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
     await rpc('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
@@ -365,11 +365,38 @@ try{
     assert.equal(await run("!fuelOn.checked && timeOn.checked && byId('trip-fuel-row').hidden && !byId('trip-time-row').hidden"),true,'invalid settings are ignored independently');
     assert.deepEqual(await doubles(),[expectedDoubles[0],null,expectedDoubles[2]]);
    }
+   if(!process.env.UI_URL){
+    assert.equal(await run("!roadEnabled && byId('road-panel').hidden"),true,'roads default off');
+    const water=await run("JSON.stringify(snapshot)");
+    await tap('#trip-settings',mobile);
+    assert.deepEqual(await run("[...tripDialog.querySelectorAll('legend')].map(e=>e.textContent)"),['По воде','По дорогам','Линейка']);
+    await tap('#road-enabled',mobile);
+    await tap('#trip-dialog .about-close',mobile);
+    assert.equal(await run("!roadEnabled && byId('road-panel').hidden"),true,'close does not enable roads');
+    await tap('#trip-settings',mobile);
+    await tap('#road-enabled',mobile);
+    await tap('#trip-ok',mobile);
+    assert.equal(await run("roadEnabled && !byId('road-panel').hidden && roadActive==='a'"),true);
+    await run("window.roadNativeFetch=window.fetch;window.roadCalls=0;window.fetch=(url,options)=>{if(url!=='/api/road')return roadNativeFetch(url,options);window.roadCalls++;window.roadBody=JSON.parse(options.body);return Promise.resolve(new Response(JSON.stringify({route:[[55.8,49.1],[55.81,49.11]],distanceM:1700,points:[[55.8,49.1],[55.81,49.11]]})))};map.fire('click',{latlng:L.latLng(55.8,49.1)});true");
+    assert.equal(await run("roadActive"),'b');
+    assert.equal(await run("window.roadCalls"),0);
+    await run("map.fire('click',{latlng:L.latLng(55.81,49.11)});true");
+    await until("!byId('road-distance').hidden && roadLine.getLayers().length===2");
+    assert.deepEqual(await run("window.roadBody"),{a:{lat:55.8,lng:49.1},b:{lat:55.81,lng:49.11}});
+    assert.equal(await run("JSON.stringify(snapshot)"),water,'road calculation does not change the water route');
+    await tap('#road-clear',mobile);
+    assert.equal(await run("!roadPoints.a && !roadPoints.b && !roadLine && byId('road-distance').hidden && !!snapshot"),true);
+    await tap('#trip-settings',mobile);
+    await tap('#road-enabled',mobile);
+    await tap('#trip-ok',mobile);
+    assert.equal(await run("!roadEnabled && byId('road-panel').hidden && !!snapshot"),true);
+    await run("window.fetch=window.roadNativeFetch;true");
+   }
    await tap('#clear',mobile);
    assert.equal(await run("!points.a && !points.b && result.hidden && document.querySelector('#share').hidden && document.querySelector('#clear').hidden && location.hash==='' "),true);
    assert.equal(await panelWidth(),idleWidth,'panel shrinks again after Reset');
    if(!process.env.UI_URL){
-    assert.deepEqual(await run("[...document.querySelectorAll('.route-key')].map(e=>e.id==='add-point'?'+':e.textContent)"),['A','B','+']);
+    assert.deepEqual(await run("[...document.querySelectorAll('.panel > .tabs .route-key')].map(e=>e.id==='add-point'?'+':e.textContent)"),['A','B','+']);
     await run("point('a',{lat:55.77,lng:49.02});point('b',{lat:55.79,lng:49.08});window.legs=[];window.realFetch=window.fetch;window.fetch=(url,options)=>{const u=new URL(url,location.href);if(u.pathname!=='/api/route')return realFetch(url,options);const q=u.searchParams;const coords=['alat','alon','blat','blon'].map(k=>Number(q.get(k)));legs.push(coords);return Promise.resolve(new Response(JSON.stringify({Route:[coords.slice(0,2),coords.slice(2)],DistanceM:1250,Locks:['test']})))};route()");
     assert.equal(await run("snapshot.distanceM"),1250);
     const colors=()=>run("keys.map(k=>[getComputedStyle(byId('pick-'+k).querySelector('.letter')).backgroundColor,pins[k]?getComputedStyle(pins[k].getElement().querySelector('.map-point')).backgroundColor:null])");
@@ -378,7 +405,7 @@ try{
     await tap('#ruler',mobile);
     await run("addRulerPoint({lat:55.8,lng:49.05});addRulerPoint({lat:55.81,lng:49.06});window.legs=[]");
     await tap('#add-point',mobile);
-    assert.deepEqual(await run("[...document.querySelectorAll('.route-key')].map(e=>e.id==='add-point'?'+':e.textContent)"),['A','B','C','+']);
+    assert.deepEqual(await run("[...document.querySelectorAll('.panel > .tabs .route-key')].map(e=>e.id==='add-point'?'+':e.textContent)"),['A','B','C','+']);
     assert.equal(await run("byId('pick-c').getAttribute('aria-pressed')"),'true');
     assert.deepEqual(await colors(),[[startColor,startColor],[viaColor,viaColor],[endColor,null]]);
     await run("map.fire('click',{latlng:L.latLng(55.85,49.12)});true");
@@ -391,7 +418,7 @@ try{
     assert.equal(await run("pins.d.getElement().textContent"),'D');
     const fourColors=[[startColor,startColor],[viaColor,viaColor],[viaColor,viaColor],[endColor,endColor]];
     assert.deepEqual(await colors(),fourColors);
-    assert.deepEqual(await run("[...document.querySelectorAll('.route-key')].map(e=>e.id)"),['pick-a','pick-b','pick-c','pick-d','add-point']);
+    assert.deepEqual(await run("[...document.querySelectorAll('.panel > .tabs .route-key')].map(e=>e.id)"),['pick-a','pick-b','pick-c','pick-d','add-point']);
     assert.equal(await run("(()=>{const b=byId('add-point').getBoundingClientRect(),p=byId('add-point').querySelector('path').getBoundingClientRect();return Math.abs(b.left+b.width/2-p.left-p.width/2)<.1&&Math.abs(b.top+b.height/2-p.top-p.height/2)<.1})()"),true,'the plus strokes are centered in the button');
     assert.deepEqual(await run("snapshot.via"),[[55.79,49.08],[55.85,49.12]]);
     assert.deepEqual(await run("snapshot.locks"),['test']);

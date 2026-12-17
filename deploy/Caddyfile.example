@@ -1,5 +1,10 @@
 # Activate only after a domain has been pointed here and the trial has passed.
 water.example.com {
 	encode gzip
-	reverse_proxy 127.0.0.1:8086
+	handle /api/road {
+		reverse_proxy 127.0.0.1:8189
+	}
+	handle {
+		reverse_proxy 127.0.0.1:8086
+	}
 }

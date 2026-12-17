@@ -82,7 +82,7 @@ const addButton=byId('add-point') as HTMLButtonElement, extraButtons=byId('extra
 let keys:Key[]=['a','b'];
 let points:Partial<Record<Key,P|null>>={a:null,b:null};
 function selectPoint(k:Key){
- placingRoutePoint=true;
+ pickRoad(null);placingRoutePoint=true;
  pick(k);statusEl.textContent='Укажи точку '+k.toUpperCase()+' на карте';
 }
 function pointRole(k:Key){return k==='a'?'start':k===keys[keys.length-1]?'finish':'via'}
@@ -214,6 +214,7 @@ clearButton.onclick=()=>{clear();A.focus({preventScroll:true})};
 map.on('click',(e:any)=>{
  const p=map.wrapLatLng(e.latlng);
  if(rulerActive&&!placingRoutePoint){addRulerPoint(p);return}
+ if(roadEnabled&&roadActive){placeRoad(roadActive,p);return}
  pending?.abort();pending=null;
  point(active,p);
  if(nextMissing()){resetSnapshot();removeLine();result.hidden=true;warn('');return}
@@ -236,6 +237,7 @@ const tripButton=byId('trip-settings'), tripDialog=byId('trip-dialog') as HTMLDi
 const fuelOn=byId('trip-fuel-on') as HTMLInputElement, timeOn=byId('trip-time-on') as HTMLInputElement;
 const fuelRate=byId('trip-fuel-rate') as HTMLInputElement, speed=byId('trip-speed') as HTMLInputElement;
 const tripDouble=byId('trip-double') as HTMLInputElement;
+const roadEnabledInput=byId('road-enabled') as HTMLInputElement;
 const rulerEachInput=byId('ruler-each') as HTMLInputElement;
 let appliedDouble=false;
 const tripKeys=['fuel','speed'] as const;
@@ -266,7 +268,7 @@ function reviewTripDraft(submitting=false){
 }
 function resetTripDraft(){
  tripDouble.checked=appliedDouble;
- rulerEachInput.checked=rulerEach;
+ rulerEachInput.checked=rulerEach;roadEnabledInput.checked=roadEnabled;
  for(const key of tripKeys){
   const {toggle,input}=tripFields[key];
   toggle.checked=appliedTrip[key].enabled;
@@ -292,7 +294,7 @@ function showTripDouble(id:string,value:string|null){
 function updateTrip(){
  const fuel=appliedTrip.fuel.enabled?positiveDecimal(appliedTrip.fuel.value):null;
  const velocity=appliedTrip.speed.enabled?positiveDecimal(appliedTrip.speed.value):null;
- tripButton.dataset.active=String(rulerEach||appliedDouble||appliedTrip.fuel.enabled||appliedTrip.speed.enabled);
+ tripButton.dataset.active=String(roadEnabled||rulerEach||appliedDouble||appliedTrip.fuel.enabled||appliedTrip.speed.enabled);
  showTripDouble('distance-double',appliedDouble&&snapshot?tripDistance(snapshot.distanceM*2):null);
  const km=snapshot?snapshot.distanceM/1000:null;
  const liters=km!==null&&fuel!==null?km*fuel/100:null;
@@ -321,7 +323,7 @@ for(const {toggle,input} of Object.values(tripFields)){
  });
 }
 byId('trip-reset-draft').onclick=()=>{
- tripDouble.checked=false;rulerEachInput.checked=false;
+ tripDouble.checked=false;rulerEachInput.checked=false;roadEnabledInput.checked=false;
  for(const {toggle,input} of Object.values(tripFields)){toggle.checked=false;input.value=''}
  reviewTripDraft();
 };
@@ -334,6 +336,7 @@ byId('trip-apply').addEventListener('submit',event=>{
  }
  appliedDouble=tripDouble.checked;
  if(rulerEach!==rulerEachInput.checked){rulerEach=rulerEachInput.checked;drawRuler()}
+ setRoadEnabled(roadEnabledInput.checked);
  updateTrip();
 });
 byId('trip-reset').onclick=()=>{
@@ -476,4 +479,5 @@ async function openShared(){
  }catch(e){if(pending===current&&!current.signal.aborted)statusEl.textContent=e instanceof Error?e.message:'Не удалось открыть маршрут.'}
  finally{if(pending===current)pending=null}
 }
+bindRoadControls();
 void openShared();
