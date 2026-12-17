@@ -481,16 +481,24 @@ for(const [button,road] of [['trip-round',false],['road-trip-round',true]] as co
 tripButton.onclick=()=>{resetTripDraft();tripDialog.showModal();byId('trip-scroll').scrollTop=0;tripButton.setAttribute('aria-expanded','true')};
 tripDialog.addEventListener('close',()=>{if(tripDialog.open)return;resetTripDraft();tripButton.setAttribute('aria-expanded','false');tripButton.focus({preventScroll:true})});
 roadEnabledInput.addEventListener('change',()=>reviewTripDraft());
-for(const {toggle} of allTripFields)toggle.addEventListener('change',()=>reviewTripDraft());
+function fillTripDefault(input:HTMLInputElement){
+ if(input.value.trim())return false;
+ const value=input.placeholder.match(/[0-9]+(?:[,.][0-9]+)?/)?.[0];
+ if(!value)return false;
+ input.value=value;
+ return true;
+}
+for(const {toggle,input} of allTripFields)toggle.addEventListener('change',()=>{
+ if(toggle.checked)fillTripDefault(input);
+ reviewTripDraft();
+});
 for(const {toggle,input} of [...allTripFields,...fuelPrices.map(([input,toggle])=>({input,toggle}))]){
  input.addEventListener('input',()=>reviewTripDraft());
  input.closest('label')!.addEventListener('click',event=>{
   if(toggle.checked&&event.target!==input)return;
   // Disabled inputs pass taps through to their label. Enable the option first.
   if(!toggle.checked){event.preventDefault();toggle.checked=true}
-  const defaultValue=input.placeholder.match(/[0-9]+(?:[,.][0-9]+)?/)?.[0];
-  const filled=!input.value.trim()&&!!defaultValue;
-  if(filled)input.value=defaultValue!;
+  const filled=fillTripDefault(input);
   reviewTripDraft();
   input.focus();
   if(filled)input.select();

@@ -121,29 +121,29 @@
       <form method="dialog"><button type="submit" class="about-close" aria-label="Закрыть"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
     </div>
     <div id="trip-scroll">
-    <fieldset class="trip-group"><legend>По воде</legend>
+    <fieldset class="trip-group trip-water"><legend>По воде</legend>
     <label class="trip-toggle"><input id="trip-fuel-on" type="checkbox"> Расход топлива</label>
     <label class="trip-field" for="trip-fuel-rate"><span>Литров на 100 км</span><input id="trip-fuel-rate" type="text" inputmode="decimal" maxlength="12" placeholder="Например, 30" disabled></label>
-    <label class="trip-field" for="trip-fuel-price"><span>Цена за литр, ₽ (необязательно)</span><input id="trip-fuel-price" type="text" inputmode="decimal" maxlength="12" placeholder="Например, 65" disabled></label>
+    <label class="trip-field" for="trip-fuel-price"><span>Цена за литр, ₽ <small>необязательно</small></span><input id="trip-fuel-price" type="text" inputmode="decimal" maxlength="12" placeholder="Например, 65" disabled></label>
     <label class="trip-toggle"><input id="trip-time-on" type="checkbox"> Время в пути</label>
     <label class="trip-field" for="trip-speed"><span>Средняя скорость, км/ч</span><input id="trip-speed" type="text" inputmode="decimal" maxlength="12" placeholder="Например, 20" disabled></label>
     <label class="trip-toggle"><input id="trip-double" type="checkbox"> Умножать на 2</label>
     <p id="trip-hint" class="trip-validation" role="status" hidden></p>
     </fieldset>
-    <fieldset class="trip-group"><legend>По дорогам</legend>
+    <fieldset class="trip-group trip-road"><legend>По дорогам</legend>
       <label class="trip-toggle"><input id="road-enabled" type="checkbox"> Включить автомобильный маршрут</label>
       <div id="road-options" hidden>
-      <p class="trip-note">Для расчёта точки отправляются в <a href="https://routing.openstreetmap.de/about.html">OSRM / FOSSGIS</a>. Сервис может сохранять запросы в журнале.</p>
+
       <label class="trip-toggle"><input id="road-fuel-on" type="checkbox"> Расход топлива</label>
       <label class="trip-field" for="road-fuel-rate"><span>Литров на 100 км</span><input id="road-fuel-rate" type="text" inputmode="decimal" maxlength="12" placeholder="Например, 10" disabled></label>
-      <label class="trip-field" for="road-trip-fuel-price"><span>Цена за литр, ₽ (необязательно)</span><input id="road-trip-fuel-price" type="text" inputmode="decimal" maxlength="12" placeholder="Например, 65" disabled></label>
+      <label class="trip-field" for="road-trip-fuel-price"><span>Цена за литр, ₽ <small>необязательно</small></span><input id="road-trip-fuel-price" type="text" inputmode="decimal" maxlength="12" placeholder="Например, 65" disabled></label>
       <label class="trip-toggle"><input id="road-time-on" type="checkbox"> Время в пути</label>
       <label class="trip-field" for="road-speed"><span>Средняя скорость, км/ч</span><input id="road-speed" type="text" inputmode="decimal" maxlength="12" placeholder="Например, 60" disabled></label>
       <label class="trip-toggle"><input id="road-double" type="checkbox"> Умножать на 2</label>
       <p id="road-trip-hint" class="trip-validation" role="status" hidden></p>
       </div>
     </fieldset>
-    <fieldset class="trip-group"><legend>Линейка</legend>
+    <fieldset class="trip-group trip-ruler"><legend>Линейка</legend>
       <label class="trip-toggle"><input id="ruler-each" type="checkbox"> Расстояние для каждой точки</label>
     </fieldset>
     </div>

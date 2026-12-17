@@ -153,9 +153,11 @@ try{
    assert.equal(await run("byId('road-options').hidden && !byId('road-fuel-rate').getClientRects().length"),true);
    await tap('#road-enabled',mobile);
    assert.equal(await run("!byId('road-options').hidden && !!byId('road-fuel-rate').getClientRects().length"),true);
-   assert.equal(await run("(()=>{const body=byId('trip-scroll'), footer=byId('trip-apply'), header=byId('trip-title'), box=tripDialog.getBoundingClientRect(), h=header.getBoundingClientRect().top, f=footer.getBoundingClientRect().top;body.scrollTop=body.scrollHeight;const scrolled=body.scrollTop>0;const same=h===header.getBoundingClientRect().top&&f===footer.getBoundingClientRect().top;body.scrollTop=0;return scrolled&&same&&getComputedStyle(tripDialog).overflowY==='hidden'&&body.getBoundingClientRect().right<box.right&&footer.getBoundingClientRect().bottom<=box.bottom})()"),true,'scrollbar stays inset, title and actions stay visible');
+   assert.equal(await run("(()=>{const body=byId('trip-scroll'), footer=byId('trip-apply'), header=byId('trip-title'), box=tripDialog.getBoundingClientRect(), h=header.getBoundingClientRect().top, f=footer.getBoundingClientRect().top;body.scrollTop=body.scrollHeight;const scrolled=body.scrollHeight<=body.clientHeight||body.scrollTop>0;const same=h===header.getBoundingClientRect().top&&f===footer.getBoundingClientRect().top;body.scrollTop=0;return scrolled&&same&&getComputedStyle(tripDialog).overflowY==='hidden'&&body.getBoundingClientRect().right<box.right&&footer.getBoundingClientRect().bottom<=box.bottom})()"),true,'scrollbar stays inset, title and actions stay visible');
    await tap('#road-enabled',mobile);
    assert.equal(await run("fuelRate.disabled && fuelRate.placeholder==='Например, 30' && fuelRate.value==='' && speed.disabled && byId('trip-summary').hidden"),true);
+   assert.equal(await run("!tripDialog.textContent.includes('Для расчёта точки отправляются') && !!document.querySelector('.road-credit a')"),true);
+   assert.equal(await run("(()=>{const group=tripDialog.querySelector('.trip-water'),field=fuelRate.closest('label'),r=group.getBoundingClientRect(),box=fuelRate.getBoundingClientRect();return getComputedStyle(group).borderRadius==='11px' && getComputedStyle(field).gridTemplateColumns.split(' ').length===2 && box.left>=r.left && box.right<=r.right})()"),true,'rounded groups and fields fit at this viewport');
    assert.equal(await run("(()=>{const b=tripDialog.querySelector('.about-close').getBoundingClientRect();const s=tripDialog.querySelector('.about-close svg').getBoundingClientRect();return Math.abs(b.x+b.width/2-s.x-s.width/2)<.5&&Math.abs(b.y+b.height/2-s.y-s.height/2)<.5})()"),true,'close icon is centered');
    for(const [id,toggle] of [['#trip-fuel-rate','#trip-fuel-on'],['#trip-speed','#trip-time-on']]){
     assert.equal(await run("(()=>{const f=document.querySelector("+JSON.stringify(id)+");const r=f.getBoundingClientRect();const style=getComputedStyle(f);return style.pointerEvents==='none'&&style.caretColor==='rgba(0, 0, 0, 0)'&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)!==f})()"),true,'disabled input has no visible caret or hit target');
@@ -171,10 +173,12 @@ try{
    await tap('#trip-settings',mobile);
    await tap('#trip-fuel-on',mobile);
    assert.equal(await run("tripButton.dataset.active==='false' && !fuelRate.disabled && byId('trip-summary').hidden"),true);
+   assert.equal(await run("fuelRate.value==='30' && byId('trip-fuel-price').value===''"),true,'checking fuel fills its rate, not the optional price');
    await tap('#trip-fuel-rate',mobile);
    await until('document.activeElement===fuelRate');
    assert.notEqual(await run("getComputedStyle(fuelRate).caretColor"),'rgba(0, 0, 0, 0)','enabled input accepts focus and shows its caret');
    await tap('#trip-time-on',mobile);
+   assert.equal(await run("speed.value"),'20','checking time fills the speed');
    const input=(id,value)=>run("(()=>{const el=byId("+JSON.stringify(id)+");el.value="+JSON.stringify(value)+";el.dispatchEvent(new Event('input'));return true})()");
    await input('trip-fuel-rate','12,5');
    await input('trip-speed','0');
@@ -444,7 +448,7 @@ try{
     assert.equal(await run("byId('road-distance-double').hidden && byId('road-trip-round').getAttribute('aria-pressed')==='false'"),true);
     if(mobile)await tap('#route-details-toggle',mobile);
     await tap('#trip-settings',mobile);
-    await tap('#road-fuel-rate',mobile);
+    await tap('#road-fuel-on',mobile);
     assert.equal(await run("byId('road-fuel-rate').value==='10' && byId('road-fuel-on').checked"),true);
     await input('road-fuel-rate','9');
     await tap('#road-fuel-rate',mobile);
@@ -452,7 +456,7 @@ try{
     await input('road-fuel-rate','10');
     await input('road-trip-fuel-price','65');
     await tap('#road-time-on',mobile);
-    await input('road-speed','60');
+    assert.equal(await run("byId('road-speed').value"),'60','checking road time fills its speed');
     await tap('#road-double',mobile);
     await tap('#trip-ok',mobile);
     const roadValues=()=>run("['road-trip-fuel-value','road-trip-time-value','road-distance-double','road-trip-fuel-double','road-trip-time-double'].map(id=>byId(id).textContent)");
