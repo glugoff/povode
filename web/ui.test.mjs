@@ -370,6 +370,7 @@ try{
     const water=await run("JSON.stringify(snapshot)");
     await tap('#trip-settings',mobile);
     assert.deepEqual(await run("[...tripDialog.querySelectorAll('legend')].map(e=>e.textContent)"),['По воде','По дорогам','Линейка']);
+    assert.equal(await run("[...tripDialog.querySelectorAll('.trip-group')].every(g=>{const h=g.querySelector('legend'),t=g.querySelector('.trip-toggle'),a=getComputedStyle(h),b=getComputedStyle(t),r=h.getBoundingClientRect(),s=t.getBoundingClientRect();return parseFloat(a.fontSize)>parseFloat(b.fontSize)&&Number(a.fontWeight)>Number(b.fontWeight)&&s.left>r.left&&s.height>=44})"),true,'section headings are larger and options are indented with full touch targets');
     await tap('#road-enabled',mobile);
     await tap('#trip-dialog .about-close',mobile);
     assert.equal(await run("!roadEnabled && byId('road-panel').hidden"),true,'close does not enable roads');
