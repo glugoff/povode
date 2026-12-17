@@ -488,8 +488,14 @@ function fillTripDefault(input:HTMLInputElement){
  input.value=value;
  return true;
 }
-for(const {toggle,input} of allTripFields)toggle.addEventListener('change',()=>{
- if(toggle.checked)fillTripDefault(input);
+function fillTripGroupDefaults(toggle:HTMLInputElement){
+ const rate=allTripFields.find(field=>field.toggle===toggle)?.input;
+ const price=fuelPrices.find(([,fuelToggle])=>fuelToggle===toggle)?.[0];
+ if(rate)fillTripDefault(rate);
+ if(price)fillTripDefault(price);
+}
+for(const {toggle} of allTripFields)toggle.addEventListener('change',()=>{
+ if(toggle.checked)fillTripGroupDefaults(toggle);
  reviewTripDraft();
 });
 for(const {toggle,input} of [...allTripFields,...fuelPrices.map(([input,toggle])=>({input,toggle}))]){
@@ -497,8 +503,10 @@ for(const {toggle,input} of [...allTripFields,...fuelPrices.map(([input,toggle])
  input.closest('label')!.addEventListener('click',event=>{
   if(toggle.checked&&event.target!==input)return;
   // Disabled inputs pass taps through to their label. Enable the option first.
-  if(!toggle.checked){event.preventDefault();toggle.checked=true}
+  const wasOff=!toggle.checked;
+  if(wasOff){event.preventDefault();toggle.checked=true}
   const filled=fillTripDefault(input);
+  if(wasOff)fillTripGroupDefaults(toggle);
   reviewTripDraft();
   input.focus();
   if(filled)input.select();

@@ -173,7 +173,8 @@ try{
    await tap('#trip-settings',mobile);
    await tap('#trip-fuel-on',mobile);
    assert.equal(await run("tripButton.dataset.active==='false' && !fuelRate.disabled && byId('trip-summary').hidden"),true);
-   assert.equal(await run("fuelRate.value==='30' && byId('trip-fuel-price').value===''"),true,'checking fuel fills its rate, not the optional price');
+   assert.equal(await run("fuelRate.value==='30' && byId('trip-fuel-price').value==='65'"),true,'checking fuel fills rate and price');
+   assert.equal(await run("!tripDialog.textContent.includes('необязательно')"),true);
    await tap('#trip-fuel-rate',mobile);
    await until('document.activeElement===fuelRate');
    assert.notEqual(await run("getComputedStyle(fuelRate).caretColor"),'rgba(0, 0, 0, 0)','enabled input accepts focus and shows its caret');
@@ -181,6 +182,7 @@ try{
    assert.equal(await run("speed.value"),'20','checking time fills the speed');
    const input=(id,value)=>run("(()=>{const el=byId("+JSON.stringify(id)+");el.value="+JSON.stringify(value)+";el.dispatchEvent(new Event('input'));return true})()");
    await input('trip-fuel-rate','12,5');
+   await input('trip-fuel-price','');
    await input('trip-speed','0');
    assert.equal(await run("speed.getAttribute('aria-invalid')==='true' && !byId('trip-hint').hidden"),true);
    await tap('#trip-ok',mobile);
@@ -296,11 +298,14 @@ try{
     assert.match(legacy,/#r=[A-Za-z0-9_-]{16}$/);
     await tap('#trip-settings',mobile);
     await tap('#trip-fuel-on',mobile);
+    assert.equal(await run("byId('trip-fuel-price').value"),'65');
+    await input('trip-fuel-price','');
     await tap('#trip-ok',mobile);
     const fuelOnly=await copy();
     assert.match(fuelOnly,shortPattern);
     assert.notEqual(fuelOnly,legacy);
     assert.equal((await optionsFor(fuelOnly)).get('fuel'),'12.5');
+    assert.equal((await optionsFor(fuelOnly)).has('fuelPrice'),false,'a cleared price does not block saving and is not shared');
     assert.equal(await copy(),fuelOnly,'identical shares match');
     await tap('#trip-settings',mobile);
     await tap('#trip-time-on',mobile);
@@ -449,7 +454,7 @@ try{
     if(mobile)await tap('#route-details-toggle',mobile);
     await tap('#trip-settings',mobile);
     await tap('#road-fuel-on',mobile);
-    assert.equal(await run("byId('road-fuel-rate').value==='10' && byId('road-fuel-on').checked"),true);
+    assert.equal(await run("byId('road-fuel-rate').value==='10' && byId('road-trip-fuel-price').value==='65' && byId('road-fuel-on').checked"),true);
     await input('road-fuel-rate','9');
     await tap('#road-fuel-rate',mobile);
     assert.equal(await run("byId('road-fuel-rate').value"),'9','an existing value is not replaced');

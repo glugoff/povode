@@ -127,7 +127,6 @@
  align-items:center;gap:6px 8px;padding-left:clamp(12px,4vw,27px);margin:0 2px 5px 0;
  color:#38525a;font-size:12px;line-height:1.25;
 }
-.trip-group .trip-field small{display:block;color:#52686d;font-size:11px}
 .trip-group .trip-field input{min-width:0;min-height:40px;padding:6px 7px;border-color:#789f96;font-variant-numeric:tabular-nums}
 .trip-group .trip-field input:disabled{background:#edf3f1;border-color:#dbe7e2}
 .trip-group .trip-field input::placeholder{font-size:12px;color:#52686d;opacity:1}
