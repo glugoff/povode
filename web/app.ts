@@ -31,7 +31,7 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,maxNati
 const rulerButton=byId('ruler');
 const rulerLayer=L.layerGroup().addTo(map);
 const rulerLimit=100;
-let rulerActive=false;
+let rulerActive=false, rulerEach=false;
 let rulerPoints:[number,number][]=[];
 const rulerNumber=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
 function drawRuler(){
@@ -42,9 +42,9 @@ function drawRuler(){
  rulerPoints.forEach((p,i)=>{
   if(i)meters+=map.distance(rulerPoints[i-1],p);
   const marker=L.circleMarker(p,{radius:5,color:'#fff',weight:2,fillColor:'#7436a3',fillOpacity:1,interactive:false}).addTo(rulerLayer);
-  if(i===rulerPoints.length-1&&i>0){
+  if(rulerEach||(i===rulerPoints.length-1&&i>0)){
    const label=meters<1000?rulerNumber.format(Math.round(meters))+' м':rulerNumber.format(meters/1000)+' км';
-   marker.bindTooltip('Линейка: '+label,{permanent:true,interactive:false,direction:'top',offset:[0,-6],className:'ruler-total'}).openTooltip();
+   marker.bindTooltip(label,{permanent:true,interactive:false,direction:'top',offset:[0,-6],className:'ruler-total'}).openTooltip();
   }
  });
 }
@@ -175,6 +175,7 @@ const tripButton=byId('trip-settings'), tripDialog=byId('trip-dialog') as HTMLDi
 const fuelOn=byId('trip-fuel-on') as HTMLInputElement, timeOn=byId('trip-time-on') as HTMLInputElement;
 const fuelRate=byId('trip-fuel-rate') as HTMLInputElement, speed=byId('trip-speed') as HTMLInputElement;
 const tripDouble=byId('trip-double') as HTMLInputElement;
+const rulerEachInput=byId('ruler-each') as HTMLInputElement;
 let appliedDouble=false;
 const tripKeys=['fuel','speed'] as const;
 const tripFields={fuel:{toggle:fuelOn,input:fuelRate},speed:{toggle:timeOn,input:speed}};
@@ -204,6 +205,7 @@ function reviewTripDraft(submitting=false){
 }
 function resetTripDraft(){
  tripDouble.checked=appliedDouble;
+ rulerEachInput.checked=rulerEach;
  for(const key of tripKeys){
   const {toggle,input}=tripFields[key];
   toggle.checked=appliedTrip[key].enabled;
@@ -229,7 +231,7 @@ function showTripDouble(id:string,value:string|null){
 function updateTrip(){
  const fuel=appliedTrip.fuel.enabled?positiveDecimal(appliedTrip.fuel.value):null;
  const velocity=appliedTrip.speed.enabled?positiveDecimal(appliedTrip.speed.value):null;
- tripButton.dataset.active=String(appliedDouble||appliedTrip.fuel.enabled||appliedTrip.speed.enabled);
+ tripButton.dataset.active=String(rulerEach||appliedDouble||appliedTrip.fuel.enabled||appliedTrip.speed.enabled);
  showTripDouble('distance-double',appliedDouble&&snapshot?tripDistance(snapshot.distanceM*2):null);
  const km=snapshot?snapshot.distanceM/1000:null;
  const liters=km!==null&&fuel!==null?km*fuel/100:null;
@@ -265,6 +267,7 @@ byId('trip-apply').addEventListener('submit',event=>{
   appliedTrip[key]={enabled:toggle.checked,value:input.value.trim()};
  }
  appliedDouble=tripDouble.checked;
+ if(rulerEach!==rulerEachInput.checked){rulerEach=rulerEachInput.checked;drawRuler()}
  updateTrip();
 });
 byId('trip-reset').onclick=()=>{
@@ -325,6 +328,7 @@ function tripLinkParams(){
 }
 function restoreTripParams(params:URLSearchParams){
  appliedDouble=params.get('double')==='1';
+ rulerEach=params.get('rulerEach')==='1';
  for(const key of tripKeys){
   const value=params.get(key)??'';
   const enabled=positiveDecimal(value)!==null;
@@ -337,7 +341,10 @@ async function copyShare(){
  sending=true;byId('share').setAttribute('aria-busy','true');
  // Capture these settings at the click; the server only stores the route.
  const trip=tripLinkParams();
- if(rulerPoints.length)trip.set('line',rulerPoints.map(p=>p.join(',')).join(';'));
+ if(rulerPoints.length){
+  trip.set('line',rulerPoints.map(p=>p.join(',')).join(';'));
+  if(rulerEach)trip.set('rulerEach','1');
+ }
  const link=saveLink(s).then(base=>{
   const url=new URL(base);
   const params=new URLSearchParams(url.hash.slice(1));

@@ -276,8 +276,10 @@ try{
     await tap('#trip-double',mobile);
     await tap('#trip-ok',mobile);
     const beforeRuler=routeGets;
+    assert.equal(await run("getComputedStyle(rulerButton).color"),await run("getComputedStyle(aboutButton).color"));
     await tap('#ruler',mobile);
     assert.equal(await run("rulerButton.getAttribute('aria-pressed')"),'true');
+    assert.equal(await run("getComputedStyle(rulerButton).color"),'rgb(116, 54, 163)');
     const mapTap=async(x,y)=>{
      if(mobile){
       await rpc('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
@@ -291,12 +293,25 @@ try{
     await mapTap(140,170); await until('rulerPoints.length===3');
     const ruler=await run("rulerPoints.map(p=>p.join(',')).join(';')");
     const rulerLabel=await run("document.querySelector('.ruler-total').textContent");
-    assert.ok(rulerLabel.endsWith('км')||rulerLabel.endsWith('м'));
+    assert.match(rulerLabel,/^[0-9][0-9\s,]* (?:км|м)$/u);
+    assert.equal(await run("document.querySelectorAll('.ruler-total').length"),1);
+    await tap('#trip-settings',mobile);
+    await tap('#ruler-each',mobile);
+    await tap('#trip-dialog .about-close',mobile);
+    assert.equal(await run("document.querySelectorAll('.ruler-total').length"),1,'closing without OK discards the draft');
+    await tap('#trip-settings',mobile);
+    await tap('#ruler-each',mobile);
+    await tap('#trip-ok',mobile);
+    const labels=await run("[...document.querySelectorAll('.ruler-total')].map(e=>e.textContent)");
+    const expected=await run("(()=>{let sum=0;return rulerPoints.map((p,i)=>{if(i)sum+=map.distance(rulerPoints[i-1],p);return sum<1000?rulerNumber.format(Math.round(sum))+' м':rulerNumber.format(sum/1000)+' км'})})()");
+    assert.deepEqual(labels,expected);
+    assert.equal(labels[0],'0 м');
+    assert.equal(labels[2],rulerLabel);
     assert.equal(await run("JSON.stringify([snapshot.route,snapshot.a,snapshot.b,snapshot.distanceM])"),shape);
     assert.equal(routeGets,beforeRuler,'ruler taps do not recalculate water routing');
     assert.deepEqual(await run("readRuler('1,2;91,0')"),[]);
     const shared=await copy();
-    assert.equal(shared,base+'&double=1&line='+encodeURIComponent(ruler));
+    assert.equal(shared,base+'&double=1&line='+encodeURIComponent(ruler)+'&rulerEach=1');
     sharedGets=0;routeGets=0;
     // A new navigation with no cookies and a cold JS context must load the same snapshot.
     await rpc('Network.clearBrowserCookies');
@@ -305,7 +320,7 @@ try{
     await rpc('Page.navigate',{url:shared});
     await until('location.hash.startsWith("#r=") && typeof snapshot !== "undefined" && snapshot!==null');
     assert.equal(await run("JSON.stringify([snapshot.route,snapshot.a,snapshot.b,snapshot.distanceM])"),shape);
-    assert.equal(await run("document.querySelector('.ruler-total').textContent"),rulerLabel);
+    assert.deepEqual(await run("[...document.querySelectorAll('.ruler-total')].map(e=>e.textContent)"),labels);
     assert.equal(await run("rulerPoints.map(p=>p.join(',')).join(';')"),ruler);
     assert.equal(sharedGets,1,'route loaded by its published ID');
     assert.equal(routeGets,0,'shared routes must not be recomputed');
