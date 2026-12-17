@@ -46,6 +46,7 @@
       <button type="button" id="pick-a" class="route-key" aria-label="Точка A" aria-pressed="true"><span class="letter" data-role="start">A</span></button>
       <button type="button" id="pick-b" class="route-key" aria-label="Точка B" aria-pressed="false"><span class="letter" data-role="finish">B</span></button>
       <div id="extra-points"></div>
+      <button type="button" id="remove-point" class="remove-route-point" aria-label="Удалить последнюю точку маршрута по воде" title="Удалить последнюю точку маршрута по воде" hidden><span class="letter"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h8"/></svg></span></button>
       <button type="button" id="add-point" class="route-key add-route-point" aria-label="Добавить точку маршрута" title="Добавить точку маршрута"><span class="letter"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h8M8 4v8"/></svg></span></button>
       <button type="button" id="clear" title="Очистить маршрут" hidden>Сброс</button>
     </div>
@@ -65,6 +66,7 @@
         <button id="road-a" type="button" class="route-key" aria-label="Дороги: точка A" aria-pressed="false"><span class="letter" data-role="start">A</span></button>
         <button id="road-b" type="button" class="route-key" aria-label="Дороги: точка B" aria-pressed="false"><span class="letter" data-role="finish">B</span></button>
         <div id="road-extra"></div>
+        <button type="button" id="road-remove" class="remove-route-point" aria-label="Удалить последнюю точку дорожного маршрута" title="Удалить последнюю точку дорожного маршрута" hidden><span class="letter"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h8"/></svg></span></button>
         <button id="road-add" type="button" class="route-key add-route-point" aria-label="Добавить точку на дороге" title="Добавить точку на дороге"><span class="letter"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h8M8 4v8"/></svg></span></button>
         <button id="road-clear" type="button" hidden>Сброс</button>
       </div>
@@ -97,7 +99,7 @@
     </div>
     <p>Сервис прикидывает расстояние по рекам и водохранилищам.</p>
     <h2>Как пользоваться</h2>
-    <p>Поставь на карте точки A и B. Чтобы продолжить маршрут, нажми «+» и поставь C, D и следующие точки. Сервис сложит расстояния всех участков. На телефоне нажми на плашку с расстоянием, чтобы открыть кнопки точек и расчёты. Точки можно перетаскивать. Если метка рядом с водой, сервис попробует привязать её к воде в пределах 500 м.</p>
+    <p>Поставь на карте точки A и B. Чтобы продолжить маршрут, нажми «+» и поставь C, D и следующие точки. Нажми на линию, чтобы вставить промежуточную точку. «−» удаляет последнюю точку, оставляя минимум A и B. Сервис сложит расстояния всех участков. На телефоне нажми на плашку с расстоянием, чтобы открыть кнопки точек и расчёты. Точки можно перетаскивать. Если метка рядом с водой, сервис попробует привязать её к воде в пределах 500 м.</p>
     <h2>Топливо и время в пути</h2>
     <p>В настройках укажи расход, цену за литр или среднюю скорость. Время считается без остановок. Опция ×2 показывает итог туда-обратно.</p>
     <h2>По дорогам</h2>

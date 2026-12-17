@@ -403,6 +403,12 @@ try{
     await tap('#road-enabled',mobile);
     await tap('#trip-ok',mobile);
     assert.equal(await run("roadEnabled && !byId('road-panel').hidden && roadActive==='a'"),true);
+    const selected=()=>run("[...document.querySelectorAll('.route-key[aria-pressed=true]')].map(e=>e.id)");
+    assert.deepEqual(await selected(),['road-a']);
+    await tap('#pick-b',mobile);
+    assert.deepEqual(await selected(),['pick-b']);
+    await tap('#road-a',mobile);
+    assert.deepEqual(await selected(),['road-a']);
     await run("window.roadNativeFetch=window.fetch;window.roadCalls=0;window.fetch=(url,options)=>{if(url!=='/api/road')return roadNativeFetch(url,options);window.roadCalls++;window.roadBody=JSON.parse(options.body);return Promise.resolve(new Response(JSON.stringify({route:[[55.8,49.1],[55.81,49.11]],distanceM:1700,points:[[55.8,49.1],[55.81,49.11]]})))};map.fire('click',{latlng:L.latLng(55.8,49.1)});true");
     assert.equal(await run("roadActive"),'b');
     assert.equal(await run("window.roadCalls"),0);
@@ -451,7 +457,7 @@ try{
     await tap('#road-add',mobile);
     assert.deepEqual(await run("[...document.querySelectorAll('#road-panel .route-key')].map(e=>e.id)"),['road-a','road-b','road-c','road-add']);
     const roadColors=()=>run("roadKeys.map(k=>[getComputedStyle(byId('road-'+k).querySelector('.letter')).backgroundColor,roadPins[k]?getComputedStyle(roadPins[k].getElement().querySelector('.map-point')).backgroundColor:null])");
-    const start='rgb(35, 112, 57)', via='rgb(64, 91, 139)', end='rgb(159, 71, 28)';
+    const start='rgb(255, 242, 214)', via='rgb(255, 223, 175)', end='rgb(248, 204, 173)';
     assert.deepEqual(await roadColors(),[[start,start],[via,via],[end,null]]);
     await run("window.fetch=(url,options)=>{if(url!=='/api/road')return roadNativeFetch(url,options);window.roadCalls++;window.roadBody=JSON.parse(options.body);const vertices=roadBody.points.map(p=>[p.lat,p.lng]);return Promise.resolve(new Response(JSON.stringify({route:vertices,distanceM:3200,points:vertices})))};map.fire('click',{latlng:L.latLng(55.82,49.12)});true");
     await until("!byId('road-distance').hidden && byId('road-distance').textContent.startsWith('3,2')");
@@ -505,6 +511,16 @@ try{
      await tap('#trip-reset',mobile);
      await tap('#road-trip-reset',mobile);
     }
+    assert.equal(await run("!byId('road-remove').hidden"),true);
+    assert.equal(await run("roadLine.getLayers()[0]._path.classList.contains('leaflet-interactive') && roadLine.getLayers()[0].options.bubblingMouseEvents===false"),true);
+    await run("roadLine.getLayers()[0].fire('click',{latlng:L.latLng(55.805,49.105)});true");
+    await until("roadKeys.length===4 && !!roadLine");
+    assert.deepEqual(await run("roadKeys.map(k=>[Number(roadPoints[k].lat.toFixed(5)),Number(roadPoints[k].lng.toFixed(5))])"),[[55.8,49.1],[55.805,49.105],[55.81,49.11],[55.82,49.12]]);
+    assert.deepEqual(await selected(),['road-b']);
+    assert.equal(await run("roadPins.b.getElement().querySelector('.map-point').dataset.selected==='true' && document.querySelectorAll('.map-point[data-selected=true]').length===1"),true);
+    await tap('#road-remove',mobile);
+    await until("roadKeys.length===3 && !!roadLine");
+    assert.equal(await run("roadPoints.c.lat"),55.81);
     await tap('#road-clear',mobile);
     assert.equal(await run("!roadPoints.a && !roadPoints.b && !roadPoints.c && roadKeys.length===2 && !roadLine && byId('road-distance').hidden && !!snapshot"),true);
     await tap('#trip-settings',mobile);
@@ -559,6 +575,31 @@ try{
     assert.equal(routeGets,0,'restoring intermediate stops does not reroute');
     assert.equal(await run("rulerPoints.length"),2);
     assert.equal(await run("document.body.scrollWidth <= innerWidth"),true);
+    assert.equal(await run("line.getLayers()[0]._path.classList.contains('leaflet-interactive') && !line.getLayers()[0].options.bubblingMouseEvents"),true);
+    await run("line.getLayers()[0].fire('click',{latlng:L.latLng(55.78,49.05)});true");
+    assert.equal(await run("keys.length===4 && rulerPoints.length===3"),true,'ruler mode has priority over clicking the route');
+    await tap('#ruler',mobile);
+    await run("window.baseFetch=window.fetch;window.fetch=(url,options)=>{const u=new URL(url,location.href);if(u.pathname!=='/api/route')return baseFetch(url,options);const q=u.searchParams;const coords=['alat','alon','blat','blon'].map(k=>Number(q.get(k)));return Promise.resolve(new Response(JSON.stringify({Route:[coords.slice(0,2),coords.slice(2)],DistanceM:1250})))};map.setView([55.78,49.05],12,{animate:false});true");
+    const [lineX,lineY]=await run("(()=>{const p=map.latLngToContainerPoint([55.78,49.05]),r=map.getContainer().getBoundingClientRect();return [p.x+r.x,p.y+r.y]})()");
+    if(mobile){
+     await rpc('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:lineX,y:lineY}]});
+     await rpc('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    }else{
+     for(const type of ['mousePressed','mouseReleased'])await rpc('Input.dispatchMouseEvent',{type,x:lineX,y:lineY,button:'left',clickCount:1});
+    }
+    await until("keys.length===5 && snapshot?.distanceM===5000");
+    assert.deepEqual(await run("keys.filter(k=>k!=='b').map(k=>[k,points[k].lat,points[k].lng])"),[['a',55.77,49.02],['c',55.79,49.08],['d',55.85,49.12],['e',55.9,49.17]]);
+    assert.ok(await run("map.distance(points.b,{lat:55.78,lng:49.05})<40"));
+    assert.equal(await run("document.querySelectorAll('.route-key[aria-pressed=true]').length===1 && byId('pick-b').getAttribute('aria-pressed')==='true'"),true);
+    await tap('#remove-point',mobile);
+    await until("keys.length===4 && snapshot?.distanceM===3750");
+    assert.equal(await run("snapshot.b[0]"),55.85);
+    for(const n of [3,2]){
+     await tap('#remove-point',mobile);
+     await until("keys.length==="+n+" && !!snapshot");
+    }
+    assert.equal(await run("byId('remove-point').hidden"),true);
+    await run("window.fetch=window.baseFetch;setRuler(true);true");
     await tap('#clear',mobile);
     assert.deepEqual(await run("keys"),['a','b']);
     await tap('#ruler',mobile);

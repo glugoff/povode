@@ -53,6 +53,7 @@ function setRuler(active:boolean){
  rulerButton.setAttribute('aria-pressed',String(active));
  map.getContainer().classList.toggle('ruler-active',active);
  if(!active){rulerPoints=[];drawRuler()}
+ paintPointSelection();
 }
 rulerButton.onclick=()=>setRuler(!rulerActive);
 function addRulerPoint(p:P){
@@ -78,7 +79,7 @@ function readRuler(value:string|null):[number,number][] {
 const routeKeys=['a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z'] as const;
 type Key=typeof routeKeys[number];
 type Coord=[number,number];
-const addButton=byId('add-point') as HTMLButtonElement, extraButtons=byId('extra-points');
+const addButton=byId('add-point') as HTMLButtonElement, removeButton=byId('remove-point'), extraButtons=byId('extra-points');
 let keys:Key[]=['a','b'];
 let points:Partial<Record<Key,P|null>>={a:null,b:null};
 function selectPoint(k:Key){
@@ -87,6 +88,7 @@ function selectPoint(k:Key){
 }
 function pointRole(k:Key){return k==='a'?'start':k===keys[keys.length-1]?'finish':'via'}
 function refreshPointRoles(){
+ removeButton.hidden=keys.length<=2;
  for(const k of keys){
   const role=pointRole(k);
   const letter=byId('pick-'+k).querySelector<HTMLElement>('.letter');
@@ -117,7 +119,78 @@ function nextMissing(){
 }
 let pins:Partial<Record<Key,any>>={};let dragState:Partial<Record<Key,'ready'|'dry'|'checking'>>={};let active:Key='a';
 let line:any;let pending:AbortController|null=null;
-function pick(k:Key){active=k;for(const key of keys)byId('pick-'+key).setAttribute('aria-pressed',String(k===key))}
+function paintPointSelection(){
+ const measuring=rulerActive&&!placingRoutePoint;
+ const roadKey=!measuring&&roadEnabled?roadActive:null;
+ const waterKey=measuring||roadKey?null:active;
+ for(const [group,markers,prefix,selected] of [[keys,pins,'pick-',waterKey],[roadKeys,roadPins,'road-',roadKey]] as const){
+  for(const key of group){
+   const on=key===selected;
+   byId(prefix+key).setAttribute('aria-pressed',String(on));
+   const pin=markers[key]?.getElement()?.querySelector('.map-point');
+   if(pin)pin.dataset.selected=String(on);
+  }
+ }
+}
+function pick(k:Key){active=k;paintPointSelection()}
+function invalidateWater(){
+ pending?.abort();pending=null;resetSnapshot();removeLine();result.hidden=true;warn('');
+}
+function removeWaterStop(){
+ if(keys.length<=2)return;
+ invalidateWater();
+ const last=keys.pop()!;
+ if(pins[last])map.removeLayer(pins[last]);
+ delete pins[last];delete points[last];delete dragState[last];
+ byId('pick-'+last).remove();
+ addButton.disabled=false;refreshPointRoles();
+ pickRoad(null);placingRoutePoint=false;pick(keys[keys.length-1]);
+ if(nextMissing()){placingRoutePoint=true;paintPointSelection();return}
+ void route(false,true);
+}
+type Projected={x:number,y:number};
+function nearestOnRoute(path:Projected[],target:Projected,after=0){
+ let best=Infinity,position=after,point=path[Math.floor(after)];
+ for(let i=Math.floor(after);i<path.length-1;i++){
+  const a=path[i],b=path[i+1],dx=b.x-a.x,dy=b.y-a.y,len=dx*dx+dy*dy;
+  const t=Math.max(Math.max(0,after-i),Math.min(1,len?((target.x-a.x)*dx+(target.y-a.y)*dy)/len:0));
+  const p={x:a.x+t*dx,y:a.y+t*dy};
+  const err=(target.x-p.x)**2+(target.y-p.y)**2;
+  if(err<best){best=err;position=i+t;point=p}
+ }
+ return {position,point};
+}
+function locateInsertion(path:Coord[],stops:P[],p:P,legEnds?:number[]){
+ if(path.length<2||stops.length<2||stops.length>=routeKeys.length)return null;
+ const zoom=10;
+ const projected=path.map(c=>map.project(c,zoom) as Projected);
+ const hit=nearestOnRoute(projected,map.project(p,zoom));
+ let last=0,index=1;
+ for(;index<stops.length-1;index++){
+  last=legEnds?.[index-1]??nearestOnRoute(projected,map.project(stops[index],zoom),last).position;
+  if(hit.position<last)break;
+ }
+ const stop=map.wrapLatLng(map.unproject(L.point(hit.point.x,hit.point.y),zoom)) as P;
+ if(map.distance(stop,stops[index-1])<1||map.distance(stop,stops[index])<1)return null;
+ return {index,stop};
+}
+function onRouteStroke(e:any,insert:(p:P)=>void,complete:boolean){
+ if(!complete){map.fire('click',{latlng:e.latlng});return}
+ const p=map.wrapLatLng(e.latlng);
+ if(rulerActive&&!placingRoutePoint){addRulerPoint(p);return}
+ insert(p);
+}
+function insertWaterStop(p:P,s:Snapshot,legEnds?:number[]){
+ const stops=keys.map(k=>points[k]!);
+ const loc=locateInsertion(s.route,stops,p,legEnds);
+ if(!loc)return;
+ invalidateWater();
+ stops.splice(loc.index,0,loc.stop);
+ appendPoint();
+ stops.forEach((v,i)=>point(keys[i],v));
+ pickRoad(null);placingRoutePoint=false;pick(keys[loc.index]);
+ void route(false,true);
+}
 function warn(s:string){notice.hidden=!s;notice.textContent=s}
 function showBusy(){statusEl.textContent='Расчёт занят. Повторяю автоматически…'}
 function removeLine(){if(line){map.removeLayer(line);line=null}}
@@ -126,7 +199,9 @@ function point(k:Key,p:P){
  points[k]=p;delete dragState[k];
  const name=k.toUpperCase();
  pins[k]=L.marker([p.lat,p.lng],{title:'Перетащи точку '+name,alt:'Точка '+name,draggable:true,autoPan:true,icon:L.divIcon({className:'div-point',html:'<span class="map-point" data-role="'+pointRole(k)+'">'+name+'</span>',iconSize:[32,32],iconAnchor:[16,16]})}).addTo(map)
+ paintPointSelection();
  pins[k].on('dragstart',()=>{
+  pickRoad(null);placingRoutePoint=true;pick(k);
   setRouteDetails(true);
   dragState[k]='checking';
   pending?.abort();pending=null;resetSnapshot();removeLine();result.hidden=true;warn('');
@@ -153,7 +228,7 @@ async function finishDrag(k:Key,marker:any){
   dragState[k]='ready';
   const target={lat:v.Lat,lng:v.Lon};points[k]=target;marker.setLatLng(target);
   if(!nextMissing()){
-   pending=null;
+   placingRoutePoint=false;paintPointSelection();pending=null;
    await route(false,keys.length===2);
   }
  }catch(e){if(pending===current&&!current.signal.aborted){dragState[k]='ready';statusEl.textContent=e instanceof Error?e.message:'Не удалось проверить ближайшую воду.'}}
@@ -174,7 +249,7 @@ async function route(fit=true,keepPins=false){
  pending?.abort();const current=new AbortController();pending=current;
  setRouteDetails(true);resetSnapshot();removeLine();result.hidden=true;warn('');statusEl.textContent='Считаю маршрут по воде…';
  try{
-  const path:Coord[]=[], stops:Coord[]=[], locks=new Set<string>();
+  const path:Coord[]=[], stops:Coord[]=[], locks=new Set<string>(), legEnds:number[]=[];
   let total=0;
   for(let i=1;i<sequence.length;i++){
    const from=stops[i-1];
@@ -194,7 +269,7 @@ async function route(fit=true,keepPins=false){
    if(!from)stops.push(first);
    stops.push(last);
    for(const p of v.Route)if(!path.length||p[0]!==path[path.length-1][0]||p[1]!==path[path.length-1][1])path.push(p);
-   total+=v.DistanceM;
+   legEnds.push(path.length-1);total+=v.DistanceM;
    v.Locks?.forEach(lock=>locks.add(lock));
   }
   if(path.length===1)path.push(path[0]);
@@ -202,7 +277,7 @@ async function route(fit=true,keepPins=false){
    if(!keepPins&&(sequence.length>2||dragState[key]!=='ready'))point(key,{lat:stops[i][0],lng:stops[i][1]});
   });
   const marked=sequence.map(k=>[points[k]!.lat,points[k]!.lng] as Coord);
-  drawSnapshot({route:path,a:marked[0],b:marked[marked.length-1],via:marked.slice(1,-1),distanceM:Math.round(total),locks:[...locks]});
+  drawSnapshot({route:path,a:marked[0],b:marked[marked.length-1],via:marked.slice(1,-1),distanceM:Math.round(total),locks:[...locks]},legEnds);
   warn(locks.size?'Через шлюз: '+[...locks].join(', ')+'. Доступность не проверяется.':'');
   if(fit)fitRoute();
  }catch(e){if(current.signal.aborted||pending!==current)return;statusEl.textContent=e instanceof Error?e.message:'Не удалось рассчитать маршрут.'}
@@ -211,6 +286,7 @@ async function route(fit=true,keepPins=false){
 A.onclick=()=>selectPoint('a');
 B.onclick=()=>selectPoint('b');
 addButton.onclick=()=>{const key=appendPoint();if(key)selectPoint(key)};
+removeButton.onclick=removeWaterStop;
 clearButton.onclick=()=>{clear();A.focus({preventScroll:true})};
 map.on('click',(e:any)=>{
  const p=map.wrapLatLng(e.latlng);
@@ -219,7 +295,7 @@ map.on('click',(e:any)=>{
  pending?.abort();pending=null;
  point(active,p);
  if(nextMissing()){resetSnapshot();removeLine();result.hidden=true;warn('');return}
- placingRoutePoint=false;
+ placingRoutePoint=false;paintPointSelection();
  void route();
 });
 byId('locate').onclick=()=>{
@@ -454,8 +530,9 @@ function resetSnapshot(){
  snapshot=null;savedLink=null;byId('share').hidden=true;clearButton.hidden=keys.length===2;shareToast();updateTrip();
  if(location.hash.startsWith('#r='))history.replaceState(null,'',location.pathname+location.search);
 }
-function drawSnapshot(s:Snapshot){
- const outline=L.polyline(s.route,{color:'#fff',opacity:.93,weight:9,interactive:false,smoothFactor:0,lineJoin:'round',lineCap:'round'});
+function drawSnapshot(s:Snapshot,legEnds?:number[]){
+ const outline=L.polyline(s.route,{color:'#fff',opacity:.93,weight:9,bubblingMouseEvents:false,smoothFactor:0,lineJoin:'round',lineCap:'round'});
+ outline.on('click',(e:any)=>onRouteStroke(e,p=>insertWaterStop(p,s,legEnds),keys.every(k=>!!points[k])));
  const stroke=L.polyline(s.route,{color:'#007d88',opacity:1,weight:5,interactive:false,smoothFactor:0,lineJoin:'round',lineCap:'round'});
  line=L.featureGroup([outline,stroke]).addTo(map);
  byId('distance').textContent=tripDistance(s.distanceM);
@@ -618,4 +695,5 @@ function restoreMapOptions(params:URLSearchParams){
  updateTrip();
 }
 bindRoadControls();
+paintPointSelection();
 void openShared();

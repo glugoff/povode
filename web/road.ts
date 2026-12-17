@@ -7,14 +7,15 @@ let roadPins:Partial<Record<RoadKey,any>>={};
 let roadLine:any, roadPending:AbortController|null=null, roadMeters:number|null=null;
 function pickRoad(k:RoadKey|null){
  roadActive=k;
- for(const key of roadKeys)byId('road-'+key).setAttribute('aria-pressed',String(key===k));
  if(k){
   placingRoutePoint=true;
   byId('road-status').textContent='Укажи на карте дорожную точку '+k.toUpperCase();
  }
+ paintPointSelection();
 }
 function roadRole(k:RoadKey){return k==='a'?'start':k===roadKeys[roadKeys.length-1]?'finish':'via'}
 function refreshRoadRoles(){
+ byId('road-remove').hidden=roadKeys.length<=2;
  for(const k of roadKeys){
   const role=roadRole(k);
   const label=byId('road-'+k).querySelector<HTMLElement>('.letter');
@@ -62,24 +63,44 @@ function setRoadEnabled(on:boolean){
   pickRoad(null);
  }
 }
-function placeRoad(k:RoadKey,p:P){
- if(!roadEnabled)return;
- invalidateRoad();
+function markRoad(k:RoadKey,p:P){
  roadPoints[k]=p;
  if(roadPins[k])map.removeLayer(roadPins[k]);
  const letter=k.toUpperCase();
  const marker=L.marker([p.lat,p.lng],{draggable:true,autoPan:true,alt:'Дороги: точка '+letter,title:'Дороги: точка '+letter,
-  icon:L.divIcon({className:'div-point',html:'<span class="map-point" data-role="'+roadRole(k)+'">'+letter+'</span>',iconSize:[32,32],iconAnchor:[16,16]})}).addTo(map);
+  icon:L.divIcon({className:'div-point',html:'<span class="map-point road-point" data-role="'+roadRole(k)+'">'+letter+'</span>',iconSize:[32,32],iconAnchor:[16,16]})}).addTo(map);
  roadPins[k]=marker;
  marker.on('dragstart',()=>{invalidateRoad();pickRoad(k)});
  marker.on('dragend',()=>{if(!roadEnabled||roadPins[k]!==marker)return;roadPoints[k]=map.wrapLatLng(marker.getLatLng());advanceRoad(k,false)});
  byId('road-clear').hidden=false;
- advanceRoad(k,true);
+ paintPointSelection();
+}
+function placeRoad(k:RoadKey,p:P){
+ if(!roadEnabled)return;
+ invalidateRoad();markRoad(k,p);advanceRoad(k,true);
+}
+function removeRoadStop(){
+ if(roadKeys.length<=2)return;
+ invalidateRoad();
+ const last=roadKeys.pop()!;
+ if(roadPins[last])map.removeLayer(roadPins[last]);
+ delete roadPins[last];delete roadPoints[last];byId('road-'+last).remove();
+ (byId('road-add') as HTMLButtonElement).disabled=false;refreshRoadRoles();
+ advanceRoad(roadKeys[roadKeys.length-1],false);
+}
+function insertRoadStop(p:P,path:Coord[]){
+ const stops=roadKeys.map(k=>roadPoints[k]!);
+ const loc=locateInsertion(path,stops,p);
+ if(!loc)return;
+ invalidateRoad();stops.splice(loc.index,0,loc.stop);
+ addRoadPoint();
+ stops.forEach((v,i)=>markRoad(roadKeys[i],v));
+ advanceRoad(roadKeys[loc.index],false);
 }
 function advanceRoad(k:RoadKey,fit:boolean){
  const missing=roadKeys.find(key=>!roadPoints[key]);
  if(missing){pickRoad(missing);return}
- pickRoad(k);placingRoutePoint=false;
+ pickRoad(k);placingRoutePoint=false;paintPointSelection();
  void calculateRoad(fit);
 }
 async function calculateRoad(fit:boolean){
@@ -97,8 +118,11 @@ async function calculateRoad(fit:boolean){
   const v=await res.json() as {route?:Coord[],distanceM?:number,points?:Coord[],error?:string};
   if(roadPending!==current||!roadEnabled)return;
   if(!res.ok||!v.route||v.route.length<2||typeof v.distanceM!=='number'||!Number.isFinite(v.distanceM))throw new Error(v.error||'Не удалось рассчитать расстояние по дорогам.');
+  const path=v.route;
+  const outline=L.polyline(path,{color:'#fff',weight:8,bubblingMouseEvents:false});
+  outline.on('click',(e:any)=>onRouteStroke(e,p=>insertRoadStop(p,path),roadKeys.every(k=>!!roadPoints[k])));
   roadLine=L.featureGroup([
-   L.polyline(v.route,{color:'#fff',weight:8,interactive:false}),
+   outline,
    L.polyline(v.route,{color:'#926015',weight:4,interactive:false})
   ]).addTo(map);
   if(v.points?.length===requestKeys.length){
@@ -118,6 +142,7 @@ async function calculateRoad(fit:boolean){
 }
 function bindRoadControls(){
  byId('road-add').onclick=addRoadPoint;
+ byId('road-remove').onclick=removeRoadStop;
  byId('road-a').onclick=()=>pickRoad('a');
  byId('road-b').onclick=()=>pickRoad('b');
  byId('road-clear').onclick=()=>{clearRoad();pickRoad('a');byId('road-a').focus({preventScroll:true})};

@@ -181,3 +181,16 @@
 .fuel-total strong{font-size:22px;font-weight:650;color:#12383b;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .fuel-total p{flex-basis:100%;font-size:11px}
 #overview-fuel-total{color:#12383b}
+
+/* Road waypoints use outlined warm circles; water waypoints stay solid. */
+:is(#road-panel .letter,.road-point){color:#5d3c13;background:#fff2d6;border:1.5px solid #98671c}
+:is(#road-panel .letter,.road-point)[data-role=start]{background:#fff2d6;border-color:#967028;color:#67470d}
+:is(#road-panel .letter,.road-point)[data-role=via]{background:#ffdfaf;border-color:#ab651c;color:#623b16}
+:is(#road-panel .letter,.road-point)[data-role=finish]{background:#f8ccad;border-color:#a95329;color:#672b16}
+.road-point{border-width:2px;box-shadow:0 0 0 2px #fff,0 2px 8px #0005}
+#road-panel .tabs button[aria-pressed=true]{background:#fff0d6;box-shadow:inset 0 0 0 1px #bc8e46}
+.map-point[data-selected=true]{outline:2px solid #075d66;outline-offset:2px}
+.road-point[data-selected=true]{outline-color:#906015}
+.tabs .remove-route-point{flex:0 0 44px;width:44px;padding:0}
+.tabs .remove-route-point[hidden]{display:none}
+.remove-route-point svg{display:block}
