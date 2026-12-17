@@ -376,7 +376,7 @@ function updateTrip(){
  renderTrip('road-',roadEnabled?roadMeters:null,appliedRoadTrip,appliedRoadDouble,appliedRoadFuelPrice);
  syncRouteOverview();
 }
-tripButton.onclick=()=>{resetTripDraft();tripDialog.showModal();tripButton.setAttribute('aria-expanded','true')};
+tripButton.onclick=()=>{resetTripDraft();tripDialog.showModal();byId('trip-scroll').scrollTop=0;tripButton.setAttribute('aria-expanded','true')};
 tripDialog.addEventListener('close',()=>{if(tripDialog.open)return;resetTripDraft();tripButton.setAttribute('aria-expanded','false');tripButton.focus({preventScroll:true})});
 for(const {toggle} of allTripFields)toggle.addEventListener('change',()=>reviewTripDraft());
 for(const {toggle,input} of [...allTripFields,...fuelPrices.map(([input,toggle])=>({input,toggle}))]){

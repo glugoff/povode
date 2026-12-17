@@ -138,6 +138,7 @@ try{
    await tap('#trip-settings',mobile);
    await until("tripDialog.open && tripButton.getAttribute('aria-expanded')==='true'");
    assert.equal(await run("(()=>{const r=tripDialog.getBoundingClientRect();return r.x>=0&&r.y>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()"),true);
+   assert.equal(await run("(()=>{const body=byId('trip-scroll'), footer=byId('trip-apply'), header=byId('trip-title'), box=tripDialog.getBoundingClientRect(), h=header.getBoundingClientRect().top, f=footer.getBoundingClientRect().top;body.scrollTop=body.scrollHeight;const scrolled=body.scrollTop>0;const same=h===header.getBoundingClientRect().top&&f===footer.getBoundingClientRect().top;body.scrollTop=0;return scrolled&&same&&getComputedStyle(tripDialog).overflowY==='hidden'&&body.getBoundingClientRect().right<box.right&&footer.getBoundingClientRect().bottom<=box.bottom})()"),true,'scrollbar stays inset, title and actions stay visible');
    assert.equal(await run("fuelRate.disabled && fuelRate.placeholder==='Например, 30' && fuelRate.value==='' && speed.disabled && byId('trip-summary').hidden"),true);
    assert.equal(await run("(()=>{const b=tripDialog.querySelector('.about-close').getBoundingClientRect();const s=tripDialog.querySelector('.about-close svg').getBoundingClientRect();return Math.abs(b.x+b.width/2-s.x-s.width/2)<.5&&Math.abs(b.y+b.height/2-s.y-s.height/2)<.5})()"),true,'close icon is centered');
    for(const [id,toggle] of [['#trip-fuel-rate','#trip-fuel-on'],['#trip-speed','#trip-time-on']]){

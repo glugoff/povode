@@ -112,6 +112,7 @@
       <h2 id="trip-title">Настройки</h2>
       <form method="dialog"><button type="submit" class="about-close" aria-label="Закрыть"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
     </div>
+    <div id="trip-scroll">
     <fieldset class="trip-group"><legend>По воде</legend>
     <label class="trip-toggle"><input id="trip-fuel-on" type="checkbox"> Расход топлива</label>
     <label class="trip-field" for="trip-fuel-rate"><span>Литров на 100 км</span><input id="trip-fuel-rate" type="text" inputmode="decimal" maxlength="12" placeholder="Например, 30" disabled></label>
@@ -135,6 +136,7 @@
     <fieldset class="trip-group"><legend>Линейка</legend>
       <label class="trip-toggle"><input id="ruler-each" type="checkbox"> Расстояние для каждой точки</label>
     </fieldset>
+    </div>
     <form method="dialog" class="trip-actions" id="trip-apply"><button type="button" id="trip-reset-draft">Сброс</button><button type="submit" id="trip-ok">ОК</button></form>
   </dialog>
   <dialog id="link-dialog" aria-labelledby="link-title">
