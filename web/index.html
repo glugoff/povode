@@ -24,6 +24,9 @@
   <button type="button" id="trip-settings" class="map-control" title="Расчёт поездки" aria-label="Расчёт поездки" aria-haspopup="dialog" aria-controls="trip-dialog" aria-expanded="false" data-active="false" hidden>
     <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="m10 3-.6 2.4-1.8 1-2.4-.7L3.3 9l1.8 1.7v2.6L3.3 15l1.9 3.3 2.4-.7 1.8 1L10 21h4l.6-2.4 1.8-1 2.4.7 1.9-3.3-1.8-1.7v-2.6L20.7 9l-1.9-3.3-2.4.7-1.8-1L14 3z"/><circle cx="12" cy="12" r="3"/></svg>
   </button>
+  <button type="button" id="ruler" class="map-control" title="Линейка: измерить по прямой" aria-label="Линейка" aria-pressed="false" hidden>
+    <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="8" width="19" height="8" rx="1.5" transform="rotate(-45 12 12)"/><path d="m7 13 2 2m1-5 2 2m1-5 2 2"/></svg>
+  </button>
   <button type="button" id="locate" class="map-control" title="Центрировать карту на мой район" aria-label="Где я" hidden><svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="7" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
   <section class="panel" aria-label="Маршрут">
     <div class="tabs">
@@ -54,8 +57,10 @@
     <p>Поставь на карте точки А и Б. Сервис нарисует маршрут и покажет расстояние. Точки можно перетаскивать. Если метка рядом с водой, сервис попробует привязать её к воде в пределах 500 м.</p>
     <h2>Топливо и время в пути</h2>
     <p>В шестерёнке укажи расход в л/100 км или среднюю скорость в км/ч. Время считается без остановок. «Умножать на 2» покажет удвоенные значения рядом с исходными.</p>
+    <h2>Линейка</h2>
+    <p>Нажми линейку справа и поставь несколько точек. Сумма отрезков появится у последней точки. Водный маршрут останется на карте. Нажми линейку ещё раз, чтобы убрать замер.</p>
     <h2>Как поделиться</h2>
-    <p>После расчёта нажми значок справа от расстояния. Ссылка скопируется в буфер обмена. По ней любой сможет открыть маршрут и его расчёты без пересчёта. Сам по себе расчёт не сохраняется.</p>
+    <p>После расчёта нажми значок справа от расстояния. Ссылка скопируется в буфер обмена. По ней любой сможет открыть маршрут, расчёты и линейку, если она была на карте. Сам по себе расчёт не сохраняется.</p>
     <h2>Где работает</h2>
     <p>Для расчёта подготовлены бассейны Волги и Камы: основные русла, притоки и водохранилища. Карта видна по всему миру, но за пределами атласа расчёт не гарантирован. Внутри атласа тоже возможны пробелы в данных.</p>
     <h2>Что означает расстояние</h2>

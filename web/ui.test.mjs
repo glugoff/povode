@@ -96,7 +96,7 @@ try{
    assert.ok(await run("document.querySelector('.panel').getBoundingClientRect().right-document.querySelector('#pick-b').getBoundingClientRect().right<=16"),'no surplus to the right of the buttons');
    assert.equal(await run("document.querySelector('#locate').getBoundingClientRect().width===document.querySelector('#locate').getBoundingClientRect().height"),true);
    assert.equal(await run("document.body.scrollWidth <= innerWidth"),true);
-   const rightControls=await run(`['#about','#trip-settings','.leaflet-control-zoom-in','.leaflet-control-zoom-out','#locate'].map(sel=>{
+   const rightControls=await run(`['#about','#trip-settings','#ruler','.leaflet-control-zoom-in','.leaflet-control-zoom-out','#locate'].map(sel=>{
     const button=document.querySelector(sel), r=button.getBoundingClientRect(), face=getComputedStyle(button,'::before');
     const hits=document.elementFromPoint(r.left+1,r.top+1)?.closest(sel)===button &&
      document.elementFromPoint(r.right-1,r.bottom-1)?.closest(sel)===button;
@@ -112,7 +112,7 @@ try{
      assert.ok(gap>=0&&gap<=3,'touch targets do not overlap and have minimal gaps');
     }
    }else{
-    assert.deepEqual(rightControls.map(c=>[c.width,c.height]),[[44,44],[44,44],[40,39],[40,39],[44,44]],'desktop control sizes stay the same');
+    assert.deepEqual(rightControls.map(c=>[c.width,c.height]),[[44,44],[44,44],[44,44],[40,39],[40,39],[44,44]],'desktop control sizes stay the same');
     assert.ok(rightControls.every(c=>c.faceWidth==='auto'),'mobile coating is not used on desktop');
    }
    assert.equal(await run("document.querySelector('#about').getBoundingClientRect().bottom <= document.querySelector('.leaflet-control-zoom-in').getBoundingClientRect().top"),true);
@@ -275,8 +275,28 @@ try{
     await tap('#trip-settings',mobile);
     await tap('#trip-double',mobile);
     await tap('#trip-ok',mobile);
+    const beforeRuler=routeGets;
+    await tap('#ruler',mobile);
+    assert.equal(await run("rulerButton.getAttribute('aria-pressed')"),'true');
+    const mapTap=async(x,y)=>{
+     if(mobile){
+      await rpc('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+      await rpc('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+     }else{
+      for(const type of ['mousePressed','mouseReleased'])await rpc('Input.dispatchMouseEvent',{type,x,y,button:'left',clickCount:1});
+     }
+    };
+    await mapTap(45,90); await until('rulerPoints.length===1');
+    await mapTap(140,90); await until('rulerPoints.length===2');
+    await mapTap(140,170); await until('rulerPoints.length===3');
+    const ruler=await run("rulerPoints.map(p=>p.join(',')).join(';')");
+    const rulerLabel=await run("document.querySelector('.ruler-total').textContent");
+    assert.ok(rulerLabel.endsWith('км')||rulerLabel.endsWith('м'));
+    assert.equal(await run("JSON.stringify([snapshot.route,snapshot.a,snapshot.b,snapshot.distanceM])"),shape);
+    assert.equal(routeGets,beforeRuler,'ruler taps do not recalculate water routing');
+    assert.deepEqual(await run("readRuler('1,2;91,0')"),[]);
     const shared=await copy();
-    assert.equal(shared,base+'&double=1');
+    assert.equal(shared,base+'&double=1&line='+encodeURIComponent(ruler));
     sharedGets=0;routeGets=0;
     // A new navigation with no cookies and a cold JS context must load the same snapshot.
     await rpc('Network.clearBrowserCookies');
@@ -285,6 +305,8 @@ try{
     await rpc('Page.navigate',{url:shared});
     await until('location.hash.startsWith("#r=") && typeof snapshot !== "undefined" && snapshot!==null');
     assert.equal(await run("JSON.stringify([snapshot.route,snapshot.a,snapshot.b,snapshot.distanceM])"),shape);
+    assert.equal(await run("document.querySelector('.ruler-total').textContent"),rulerLabel);
+    assert.equal(await run("rulerPoints.map(p=>p.join(',')).join(';')"),ruler);
     assert.equal(sharedGets,1,'route loaded by its published ID');
     assert.equal(routeGets,0,'shared routes must not be recomputed');
     assert.deepEqual(await doubles(),expectedDoubles,'shared link restores ×2 and all values');
@@ -297,6 +319,9 @@ try{
     assert.equal(await run("document.querySelector('#share-link').value"),shared);
     await tap('#link-dialog button',mobile);
     await until("!document.querySelector('#link-dialog').open");
+    await tap('#ruler',mobile);
+    assert.equal(await run("!rulerActive && rulerPoints.length===0 && !document.querySelector('.ruler-total') && !!snapshot"),true);
+    assert.equal(await run("rulerLayer.getLayers().length"),0);
     await rpc('Page.navigate',{url:'about:blank'});
     await until("location.href==='about:blank'");
     await rpc('Page.navigate',{url:legacy});

@@ -24,9 +24,57 @@ aboutButton.onclick=()=>aboutDialog.showModal();
 aboutDialog.addEventListener('close',()=>aboutButton.focus({preventScroll:true}));
 mapButton('about');
 mapButton('trip-settings');
+mapButton('ruler');
 L.control.zoom({position:'topright',zoomInTitle:'Приблизить',zoomOutTitle:'Отдалить'}).addTo(map);
 mapButton('locate');
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:18,keepBuffer:4,updateWhenIdle:true,updateWhenZooming:false,className:'route-basemap',attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+const rulerButton=byId('ruler');
+const rulerLayer=L.layerGroup().addTo(map);
+const rulerLimit=100;
+let rulerActive=false;
+let rulerPoints:[number,number][]=[];
+const rulerNumber=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
+function drawRuler(){
+ rulerLayer.clearLayers();
+ if(!rulerPoints.length)return;
+ L.polyline(rulerPoints,{color:'#7436a3',weight:4,dashArray:'8 6',interactive:false}).addTo(rulerLayer);
+ let meters=0;
+ rulerPoints.forEach((p,i)=>{
+  if(i)meters+=map.distance(rulerPoints[i-1],p);
+  const marker=L.circleMarker(p,{radius:5,color:'#fff',weight:2,fillColor:'#7436a3',fillOpacity:1,interactive:false}).addTo(rulerLayer);
+  if(i===rulerPoints.length-1&&i>0){
+   const label=meters<1000?rulerNumber.format(Math.round(meters))+' м':rulerNumber.format(meters/1000)+' км';
+   marker.bindTooltip('Линейка: '+label,{permanent:true,interactive:false,direction:'top',offset:[0,-6],className:'ruler-total'}).openTooltip();
+  }
+ });
+}
+function setRuler(active:boolean){
+ rulerActive=active;
+ rulerButton.setAttribute('aria-pressed',String(active));
+ map.getContainer().classList.toggle('ruler-active',active);
+ if(!active){rulerPoints=[];drawRuler()}
+}
+rulerButton.onclick=()=>setRuler(!rulerActive);
+function addRulerPoint(p:P){
+ if(rulerPoints.length>=rulerLimit)return;
+ const next:[number,number]=[Number(p.lat.toFixed(5)),Number(p.lng.toFixed(5))];
+ const prev=rulerPoints[rulerPoints.length-1];
+ if(prev&&prev[0]===next[0]&&prev[1]===next[1])return;
+ rulerPoints.push(next);drawRuler();
+}
+function readRuler(value:string|null):[number,number][] {
+ if(!value||value.length>2400)return [];
+ const pairs=value.split(';');
+ if(pairs.length>rulerLimit)return [];
+ const output:[number,number][]=[];
+ for(const pair of pairs){
+  if(!/^-?\d{1,2}(?:\.\d{1,5})?,-?\d{1,3}(?:\.\d{1,5})?$/.test(pair))return [];
+  const [lat,lng]=pair.split(',').map(Number);
+  if(Math.abs(lat)>90||Math.abs(lng)>180)return [];
+  output.push([lat,lng]);
+ }
+ return output;
+}
 type Key='a'|'b';
 let points:Record<Key,P|null>={a:null,b:null};
 let pins:Partial<Record<Key,any>>={};let dragState:Partial<Record<Key,'ready'|'dry'|'checking'>>={};let active:Key='a';
@@ -103,8 +151,10 @@ A.onclick=()=>{pick('a');statusEl.textContent='Укажи точку А на к�
 B.onclick=()=>{pick('b');statusEl.textContent='Укажи точку Б на карте'};
 clearButton.onclick=()=>{clear();A.focus({preventScroll:true})};
 map.on('click',(e:any)=>{
+ const p=map.wrapLatLng(e.latlng);
+ if(rulerActive){addRulerPoint(p);return}
  pending?.abort();pending=null;
- const p=map.wrapLatLng(e.latlng);point(active,p);
+ point(active,p);
  if(!points.a){pick('a');statusEl.textContent='Выбери точку А на воде';return}
  if(!points.b){pick('b');statusEl.textContent='Выбери точку Б на воде';return}
  void route();
@@ -244,7 +294,9 @@ function drawSnapshot(s:Snapshot){
  statusEl.textContent='';result.hidden=false;
 }
 function fitRoute(){
- map.fitBounds(line.getBounds(),{paddingTopLeft:[24,35],paddingBottomRight:[62,document.querySelector('.panel')!.clientHeight+60],maxZoom:16,animate:false});
+ const bounds=line.getBounds();
+ rulerPoints.forEach(p=>bounds.extend(p));
+ map.fitBounds(bounds,{paddingTopLeft:[24,35],paddingBottomRight:[62,document.querySelector('.panel')!.clientHeight+60],maxZoom:16,animate:false});
 }
 async function saveLink(s:Snapshot){
  if(savedLink&&snapshot===s)return savedLink;
@@ -285,6 +337,7 @@ async function copyShare(){
  sending=true;byId('share').setAttribute('aria-busy','true');
  // Capture these settings at the click; the server only stores the route.
  const trip=tripLinkParams();
+ if(rulerPoints.length)trip.set('line',rulerPoints.map(p=>p.join(',')).join(';'));
  const link=saveLink(s).then(base=>{
   const url=new URL(base);
   const params=new URLSearchParams(url.hash.slice(1));
@@ -335,6 +388,8 @@ async function openShared(){
   if(pending!==current)return;
   point('a',{lat:s.a[0],lng:s.a[1]});point('b',{lat:s.b[0],lng:s.b[1]});pick('b');
   restoreTripParams(params);
+  rulerPoints=readRuler(params.get('line'));
+  if(rulerPoints.length){setRuler(true);drawRuler()}
   drawSnapshot(s);savedLink=new URL('/#r='+id,location.origin).href;
   if(s.locks.length)warn('Через шлюз: '+s.locks.join(', ')+'. Доступность не проверяется.');
   fitRoute();
