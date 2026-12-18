@@ -64,6 +64,7 @@ function renderMapMarks(){
  marksLayer.clearLayers();markPins.clear();
  const list=byId('mark-stops');list.replaceChildren();
  (byId('mark-add') as HTMLButtonElement).disabled=mapMarks.length>=MARK_LIMIT;
+ byId('mark-remove').hidden=mapMarks.length===0;
  if(!marksEnabled)return;
  mapMarks.forEach((mark,i)=>{
   const number=String(i+1), color=markColor(i,mark.color);
@@ -133,6 +134,10 @@ function updateMarkColorPreview(){
  byId('mark-color-auto').style.setProperty('--swatch',markColor(index));
  for(const button of byId('mark-palette').querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.id==='mark-color-'+(markDraftColor??'auto')));
 }
+function removeMapMark(mark:MapMark){
+ mapMarks=mapMarks.filter(item=>item!==mark);
+ cancelMarkPlacement();renderMapMarks();paintPointSelection();
+}
 function bindMarksControls(){
  const palette=byId('mark-palette');
  for(const [code,{name,tone}] of Object.entries(markPalette)){
@@ -152,7 +157,14 @@ function bindMarksControls(){
  marksLayer=L.layerGroup().addTo(map);
  const dialog=byId('mark-dialog') as HTMLDialogElement;
  const input=byId('mark-label') as HTMLInputElement;
- const add=byId('mark-add');
+ const add=byId('mark-add'), remove=byId('mark-remove');
+ remove.onclick=()=>{
+  const last=mapMarks[mapMarks.length-1];
+  if(!last)return;
+  removeMapMark(last);
+  const target=!remove.hidden?remove:mapMode==='marks'?add:byId('quick-marks');
+  target.focus({preventScroll:true});
+ };
  add.onclick=()=>{if(!deselectIfPressed(add)&&mapMarks.length<MARK_LIMIT)setMarkPlacement(true)};
  input.oninput=()=>input.setCustomValidity('');
  byId('mark-form').onsubmit=event=>{
@@ -163,14 +175,13 @@ function bindMarksControls(){
   const current:MapMark=markDraft.existing??{lat:markDraft.point.lat,lng:markDraft.point.lng,label};
   current.label=label;current.color=selectedMarkColor();
   if(!markDraft.existing&&mapMarks.length<MARK_LIMIT)mapMarks.push(current);
-  renderMapMarks();setMarkPlacement(true,current,false);
-  markReturnFocus=document.getElementById('mark-'+(mapMarks.indexOf(current)+1));
+  setMarkPlacement(false);renderMapMarks();
+  markReturnFocus=mapMarks.length<MARK_LIMIT?byId('mark-add'):byId('quick-marks');
   dialog.close();
  };
  byId('mark-delete').onclick=()=>{
   if(!markDraft?.existing)return;
-  mapMarks=mapMarks.filter(mark=>mark!==markDraft?.existing);cancelMarkPlacement();
-  renderMapMarks();dialog.close();
+  removeMapMark(markDraft.existing);dialog.close();
  };
  dialog.addEventListener('close',()=>{
   if(dialog.open)return; // A queued close must not discard a newly opened draft.

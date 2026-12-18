@@ -673,7 +673,7 @@ try{
    }
    if(!process.env.UI_URL){
     assert.equal(await run("!marksEnabled && byId('marks-controls').hidden && byId('road-panel').hidden"),true);
-    const actionColors=await run("['add-point','road-add','mark-add','remove-point','road-remove'].map(id=>{const el=byId(id);return [getComputedStyle(el).color,getComputedStyle(el).backgroundColor,getComputedStyle(el.firstElementChild).backgroundColor]})");
+    const actionColors=await run("['add-point','road-add','mark-add','remove-point','road-remove','mark-remove'].map(id=>{const el=byId(id);return [getComputedStyle(el).color,getComputedStyle(el).backgroundColor,getComputedStyle(el.firstElementChild).backgroundColor]})");
     for(const [color,background,chip] of actionColors){
      assert.equal(color,'rgb(87, 87, 87)','add and remove glyphs are neutral gray in every mode');
      assert.equal(background,'rgb(240, 240, 240)','add and remove buttons have a common gray surface');
@@ -698,7 +698,11 @@ try{
     await input('mark-label','<b>Лагерь</b>');
     await tap('#mark-save',mobile);
     await until("!byId('mark-dialog').open && mapMarks.length===1");
-    assert.deepEqual(await markControls(),['mark-1','mark-add']);
+    assert.deepEqual(await markControls(),['mark-1','mark-remove','mark-add']);
+    const placed=await run("JSON.stringify(mapMarks[0])");
+    assert.equal(await run("!markPlacing && markTarget===null && byId('mark-1').getAttribute('aria-pressed')==='false'"),true,'saving clears the marker selection');
+    await run("map.fire('click',{latlng:L.latLng(55.84,49.16)});true");
+    assert.equal(await run("JSON.stringify(mapMarks[0])"),placed,'a bare map tap leaves the new marker in place');
     assert.equal(await run("document.querySelector('.map-note-label').textContent"),'<b>Лагерь</b>');
     assert.equal(await run("(()=>{const r=document.querySelector('.map-note-label').getBoundingClientRect();return r.width>65&&r.height<38})()"),true,'short marker labels are horizontal');
     assert.equal(await run("(()=>{const original=mapMarks[0].label;mapMarks[0].label='Длинная подпись для проверки переноса слов на карте';renderMapMarks();const r=document.querySelector('.map-note-label').getBoundingClientRect();mapMarks[0].label=original;renderMapMarks();return r.width<=160&&r.width>65&&r.height>=38})()"),true,'long marker labels wrap at the width limit');
@@ -758,9 +762,10 @@ try{
     await run("map.fire('click',{latlng:L.latLng(55.85,49.15)});true");
     assert.equal(await run("active===null && !points.b"),true);
     await tap('#quick-road',mobile);
-    await run("marksLayer.getLayers()[1].fire('click');true");
-    await tap('#mark-delete',mobile);
+    const previousMark=await run("JSON.stringify(mapMarks[0])");
+    await tap('#mark-remove',mobile);
     await until("mapMarks.length===1 && !byId('mark-dialog').open");
+    assert.equal(await run("JSON.stringify(mapMarks[0])"),previousMark,'minus only removes the most recently added mark');
     if(process.env.UI_SHARE==='1'){
      await run("point('a',{lat:55.7865763,lng:48.9850545});point('b',{lat:55.7865178,lng:49.0273284});route()");
      await until("!!snapshot");
@@ -783,6 +788,8 @@ try{
     await tap('#mark-delete',mobile);
     await until("mapMarks.length===0 && !byId('mark-dialog').open");
     if(mobile && await run("routePanel.dataset.collapsed==='true'"))await tap('#route-details-toggle',mobile);
+    assert.equal(await run("byId('mark-remove').hidden"),true,'minus hides after the last mark is removed');
+    if(await run("byId('marks-controls').hidden"))await tap('#quick-marks',mobile);
     assert.deepEqual(await markControls(),['mark-add'],'deleting the last mark returns to plus only');
    }
    console.log(width+'x'+height+': info, close/focus, zoom, favicon, route, trip estimates and reset OK');
