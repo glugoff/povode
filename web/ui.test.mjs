@@ -80,7 +80,7 @@ try{
   };
   const tap=async(sel,mobile)=>{
    if(mobile&&await run('(()=>{const el=document.querySelector('+JSON.stringify(sel)+');return !!el?.closest(\'#route-details\') && routePanel.dataset.collapsed===\'true\'})()'))await tap('#route-details-toggle',mobile);
-   const [x,y]=await run("(()=>{const e=document.querySelector("+JSON.stringify(sel)+");if(e.closest('#trip-dialog,#route-details,#mark-dialog'))e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()");
+   const [x,y]=await run("(()=>{const e=document.querySelector("+JSON.stringify(sel)+");if(e.closest('#trip-dialog,#route-details,#mark-dialog,#track-dialog'))e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()");
    if(mobile){
     await rpc('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
     await rpc('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
@@ -828,18 +828,37 @@ try{
     await tap('#quick-tracks',mobile);
     await tap('.track-delete',mobile);
     assert.equal(await run("tracks.length===5 && tracks[0].name==='Трек 2'"),true,'a single track can be removed without clearing the others');
+    await tap('.track-edit',mobile);
+    await input('track-name','Не сохранять');
+    await tap('#track-color-toggle',mobile);
+    await tap('#track-color-red',mobile);
+    await tap('#track-dialog .about-close',mobile);
+    await until("!byId('track-dialog').open");
+    assert.equal(await run("tracks[0].name==='Трек 2' && !tracks[0].preset"),true,'closing discards both name and color');
+    await tap('.track-edit',mobile);
+    await input('track-name','Пеший трек');
+    await tap('#track-color-toggle',mobile);
+    await tap('#track-color-blue',mobile);
+    await tap('#track-save',mobile);
+    await until("!byId('track-dialog').open && tracks[0].name==='Пеший трек'");
+    assert.equal(await run("tracks[0].preset==='blue' && tracks[0].layer.getLayers()[0].options.color==='#315a93'"),true,'the line uses the selected color');
+    assert.equal(await run("document.querySelector('.track-label').textContent"),'Пеший трек');
     if(process.env.UI_SHARE==='1'){
      await run("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{write:async i=>{window.trackLink=await (await i[0].getType('text/plain')).text()}}});true");
      await tap('#track-share',mobile);
      await until("!!window.trackLink");
      const trackLink=await run("window.trackLink");
      assert.match(trackLink,shortPattern);
-     assert.equal(JSON.parse((await optionsFor(trackLink)).get('tracks')).length,5);
+     const sentTracks=JSON.parse((await optionsFor(trackLink)).get('tracks'));
+     assert.equal(sentTracks.length,5);
+     assert.equal(sentTracks[0][0],'Пеший трек');
+     assert.equal(sentTracks[0][3],'blue');
      await rpc('Page.navigate',{url:'about:blank'});
      await until("location.href==='about:blank'");
      await rpc('Page.navigate',{url:trackLink});
      await until("typeof tracks!=='undefined' && tracks.length===5");
      assert.equal(await run("mapMode==='tracks' && drawingTrack===null && !snapshot && !roadLine"),true,'tracks-only links reopen without arming drawing');
+     assert.equal(await run("tracks[0].name==='Пеший трек' && tracks[0].color==='#315a93'"),true,'shared links keep track edits');
      const oldId='oldLine123456789';
      versions.set(oldId,{a:[55.78,49.01],b:[55.79,49.02],route:[[55.78,49.01],[55.79,49.02]],distanceM:2000,locks:[],options:{line:'55.8,49.1;55.81,49.11',rulerEach:'1'}});
      await rpc('Page.navigate',{url:'about:blank'});

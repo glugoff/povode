@@ -138,21 +138,24 @@ function removeMapMark(mark:MapMark){
  mapMarks=mapMarks.filter(item=>item!==mark);
  cancelMarkPlacement();renderMapMarks();paintPointSelection();
 }
-function bindMarksControls(){
- const palette=byId('mark-palette');
+function mountPresetPalette(palette:HTMLElement,prefix:string,onPick:(color:MarkColor|undefined)=>void){
  for(const [code,{name,tone}] of Object.entries(markPalette)){
   const button=document.createElement('button');
-  button.type='button';button.id='mark-color-'+code;button.className='mark-swatch';
+  button.type='button';button.id=prefix+code;button.className='mark-swatch';
   button.title=name;button.setAttribute('aria-label',name);button.style.setProperty('--swatch',tone||'#963458');
   const dot=document.createElement('span');dot.className='mark-color-preview';dot.setAttribute('aria-hidden','true');
   if(code==='auto')dot.textContent='А';
   button.append(dot);palette.append(button);
-  button.onclick=()=>{
-   markDraftColor=isMarkColor(code)?code:undefined;
-   updateMarkColorPreview();setMarkPaletteOpen(false);
-   byId('mark-color-toggle').focus({preventScroll:true});
-  };
+  button.onclick=()=>onPick(isMarkColor(code)?code:undefined);
  }
+}
+function bindMarksControls(){
+ const palette=byId('mark-palette');
+ mountPresetPalette(palette,'mark-color-',color=>{
+  markDraftColor=color;
+  updateMarkColorPreview();setMarkPaletteOpen(false);
+  byId('mark-color-toggle').focus({preventScroll:true});
+ });
  byId('mark-color-toggle').onclick=()=>setMarkPaletteOpen(palette.hidden);
  marksLayer=L.layerGroup().addTo(map);
  const dialog=byId('mark-dialog') as HTMLDialogElement;

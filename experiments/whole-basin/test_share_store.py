@@ -61,7 +61,7 @@ class SharedRoutes(unittest.TestCase):
                     bad_markers = json.dumps([[55.81, 49.13, "Стоянка", bad_color]])
                     self.assertEqual(request(value=dict(source, options=dict(options, markers=bad_markers)))[0], 400)
                 segments = [[[55.8, 49.1], [55.81, 49.11]], [[55.82, 49.12], [55.83, 49.13]]]
-                tracks = [["GPX", 0, segments], ["Нарисованный", 1, segments[:1]]]
+                tracks = [["GPX", 0, segments], ["Нарисованный", 1, segments[:1], "blue"]]
                 tracks_only = {"options": {"tracks": json.dumps(tracks), "trackEach": "1"}}
                 status, track_share = request(value=tracks_only)
                 self.assertEqual(status, 201)
@@ -70,7 +70,7 @@ class SharedRoutes(unittest.TestCase):
                 status, joint = request(value=with_tracks)
                 self.assertEqual(status, 201)
                 self.assertEqual(request("/" + joint["id"]), (200, with_tracks))
-                for bad_tracks in ([], [["A", True, segments]], [["A", 0, [[[91, 2], [1, 2]]]]],
+                for bad_tracks in ([], [["A", True, segments]], [["A", 0, segments, "invalid"]], [["A", 0, segments, {}]], [["A", 0, [[[91, 2], [1, 2]]]]],
                                    [["A", 0, [[[1, 2]]]]], [["A", 0, [[[1, 2]] * 12001]]]):
                     self.assertEqual(request(value={"options": {"tracks": json.dumps(bad_tracks)}})[0], 400)
                 road_only = {"options": {"roads": "1", "roadVia": options["roadVia"]}}

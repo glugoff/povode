@@ -31,9 +31,11 @@ def validate_tracks(value):
         raise ValueError()
     count = 0
     for item in items:
-        if not isinstance(item, list) or len(item) != 3:
+        if not isinstance(item, list) or len(item) not in (3, 4):
             raise ValueError()
-        name, manual, parts = item
+        if len(item) == 4 and (not isinstance(item[3], str) or item[3] not in MARK_COLORS):
+            raise ValueError()
+        name, manual, parts = item[:3]
         if (not isinstance(name, str) or not 1 <= len(name) <= 80 or name != name.strip()
                 or any(ord(c) < 32 or ord(c) == 127 for c in name)
                 or type(manual) is not int or manual not in (0, 1)

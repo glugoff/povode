@@ -1,5 +1,5 @@
 type TrackPart=[number,number][];
-type TrackInput={name:string;parts:TrackPart[];manual:boolean};
+type TrackInput={name:string;parts:TrackPart[];manual:boolean;preset?:MarkColor};
 const TRACK_COUNT_LIMIT=20, TRACK_POINTS_LIMIT=30000, TRACK_SHARE_LIMIT=12000, TRACK_FILE_LIMIT=8*1024*1024;
 function trackName(value:unknown){
  return typeof value==='string'?[...value.replace(/[\x00-\x1f\x7f]/g,' ').trim()].slice(0,80).join(''):'';
@@ -85,13 +85,14 @@ function readSharedTracks(raw:string|null):TrackInput[]{
   if(!Array.isArray(items)||items.length>TRACK_COUNT_LIMIT)return [];
   let count=0;
   return items.map(item=>{
-   if(!Array.isArray(item)||item.length!==3||!Array.isArray(item[2])||!item[2].length||
+   if(!Array.isArray(item)||(item.length!==3&&item.length!==4)||!Array.isArray(item[2])||!item[2].length||
       typeof item[0]!=='string'||trackName(item[0])!==item[0]||!item[0]||(item[1]!==0&&item[1]!==1))throw new Error();
    const parts:TrackPart[]=item[2].map((p:unknown)=>{
     if(!Array.isArray(p)||p.length<2||(count+=p.length)>TRACK_SHARE_LIMIT)throw new Error();
     return p.map(c=>{if(!Array.isArray(c)||c.length!==2)throw new Error();return trackCoord(c[0],c[1])});
    });
-   return {name:item[0],manual:item[1]===1,parts};
+   if(item.length===4&&!isMarkColor(item[3]))throw new Error();
+   return {name:item[0],manual:item[1]===1,parts,preset:item[3]};
   });
  }catch{return []}
 }
