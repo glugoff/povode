@@ -41,8 +41,8 @@
 #feedback-send:hover:not(:disabled){background:#064952}
 #about-dialog :is(#feedback-status,.about-contact){margin:6px 0 8px;font-size:13px}
 #feedback-status[data-error=true]{color:#8f2638}
-.about-support{padding:7px 9px;margin:10px 0;border-radius:9px;background:#edf5f2}
-#about-dialog #support-link{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:8px;background:#075d66;color:#fff;text-decoration:none;font-weight:650}
+.about-support{padding:8px 10px;margin:10px 0;border-radius:9px;background:#edf5f2;text-align:center}
+#about-dialog #support-link{display:inline-flex;align-items:center;justify-content:center;text-align:center;min-height:44px;padding:0 12px;border-radius:8px;background:#075d66;color:#fff;text-decoration:none;font-weight:650}
 #about-dialog #support-link:hover{background:#064952}
 #about-dialog #support-link:focus-visible,#guide-dialog a:focus-visible{outline:2px solid #137b85;outline-offset:3px}
 #about-dialog .about-support p{margin:5px 0 0;font-size:13px;color:#425b60}
