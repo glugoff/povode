@@ -1,8 +1,9 @@
-type MapTrack=TrackInput&{id:number;color:string;layer:any;meters:number};
+type MapTrack=TrackInput&{id:number;color:string;layer:any;meters:number;editWindow?:{part:TrackPart;index:number}};
 const trackColors=['#7436a3','#b13d58','#35549c','#227049','#a6531f','#636128','#68439d','#375765'];
 const automaticTrackColor=(id:number)=>trackColors[(id-1)%trackColors.length];
 let tracks:MapTrack[]=[];
 let trackId=0,drawingTrack:MapTrack|null=null,trackDrawingArmed=false,trackEach=false,importingTracks=false;
+const SHORT_IMPORTED_TRACK=24,TRACK_EDIT_RADIUS=3;
 const trackNumber=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
 function trackDistance(m:number){return m<1000?trackNumber.format(Math.round(m))+' м':trackNumber.format(m/1000)+' км'}
 function trackPointCount(items:TrackInput[]=tracks){return items.reduce((total,t)=>total+t.parts.reduce((n,p)=>n+p.length,0),0)}
@@ -18,29 +19,51 @@ function updateTrackLength(track:MapTrack){
  const row=byId('track-list').querySelector('[data-track="'+track.id+'"] .track-length');
  if(row)row.textContent=trackDistance(track.meters);
 }
-function onTrackStroke(track:MapTrack,e:any,hit:any){
- if(placingRoutePoint||markPlacing||drawingTrack){
-  map.fire('click',{latlng:e.latlng});return;
+function trackClickPlacesSomethingElse(){return placingRoutePoint||markPlacing||drawingTrack!==null}
+function onTrackStroke(track:MapTrack,part:TrackPart,p:P,focusNode=false){
+ if(trackClickPlacesSomethingElse()){
+  map.fire('click',{latlng:p});return;
  }
- const button=byId('track-list').querySelector<HTMLElement>('[data-track="'+track.id+'"] .track-edit');
- editTrack(track,button?.getClientRects().length?button:(hit.getElement() as HTMLElement|undefined)??byId('quick-tracks'));
+ const zoom=map.getZoom();
+ const target=map.project(p,zoom) as Projected;
+ const projected=part.map(c=>map.project(c,zoom) as Projected);
+ const {position}=nearestOnRoute(projected,target);
+ const after=Math.max(1,Math.min(part.length-1,Math.floor(position)+1));
+ const existing=[after-1,after].find(i=>Math.hypot(projected[i].x-target.x,projected[i].y-target.y)<=6);
+ const index=existing??after;
+ if(existing===undefined){
+  if(trackPointCount()>=TRACK_POINTS_LIMIT||(track.manual&&trackPointCount([track])>=500)){
+   shareToast('Достигнут лимит точек трека.');return;
+  }
+  const point=map.wrapLatLng(p);
+  part.splice(index,0,[point.lat,point.lng]);
+ }
+ if(!track.manual)track.editWindow={part,index};
+ paintTrack(track);
+ if(focusNode){
+  const node=track.layer.getLayers().find((layer:any)=>layer.options?.trackPart===part&&layer.options?.trackVertex===index);
+  node?.getElement()?.focus({preventScroll:true});
+ }
 }
 function paintTrack(track:MapTrack){
  track.layer.clearLayers();
  const ends=track.parts.filter(p=>p.length);
+ const count=trackPointCount([track]);
  const rendered:{part:TrackPart;line:any;hit:any;labels:any[]}[]=[];
  const labelOptions={permanent:true,interactive:false,direction:'top',offset:[0,-6],className:'track-total'};
  for(const part of ends){
   const hit=part.length>=2?L.polyline(part,{className:'track-hit',weight:15,opacity:0,bubblingMouseEvents:false}).addTo(track.layer):null;
   if(hit){
-   hit.on('click',(e:any)=>onTrackStroke(track,e,hit));
+   hit.on('click',(e:any)=>onTrackStroke(track,part,e.latlng));
    const el=hit.getElement() as SVGPathElement|null;
    if(el){
-    el.setAttribute('tabindex','0');el.setAttribute('role','button');el.setAttribute('aria-label','Редактировать трек: '+track.name);
+    el.setAttribute('tabindex','0');el.setAttribute('role','button');el.setAttribute('aria-label','Добавить точку трека: '+track.name);
     el.addEventListener('keydown',event=>{
      if(event.key!=='Enter'&&event.key!==' ')return;
      event.preventDefault();event.stopPropagation();
-     editTrack(track,el as unknown as HTMLElement);
+     const i=Math.floor((part.length-1)/2);
+     const mid=map.latLngToLayerPoint(part[i]).add(map.latLngToLayerPoint(part[i+1])).divideBy(2);
+     onTrackStroke(track,part,map.layerPointToLatLng(mid),true);
     });
    }
   }
@@ -50,9 +73,11 @@ function paintTrack(track:MapTrack){
   part.forEach(([lat,lng],i)=>{
    const end=part===ends[ends.length-1]&&i===part.length-1;
    const showLabel=(track.manual&&trackEach&&i>0)||(end&&ends.some(p=>p.length>1));
-   if(track.manual){
+   const showNode=track.manual||count<=SHORT_IMPORTED_TRACK||
+    (track.editWindow?.part===part&&Math.abs(i-track.editWindow.index)<=TRACK_EDIT_RADIUS);
+   if(showNode){
     const dot=document.createElement('span');dot.className='track-node-dot';dot.style.backgroundColor=track.color;
-    const node=L.marker([lat,lng],{draggable:true,autoPan:true,bubblingMouseEvents:false,trackVertex:i,
+    const node=L.marker([lat,lng],{draggable:true,autoPan:true,bubblingMouseEvents:false,trackPart:part,trackVertex:i,
      title:'Перетащить точку '+(i+1),alt:'Точка '+(i+1)+' трека '+track.name,
      icon:L.divIcon({className:'track-node',html:dot,iconSize:[24,24],iconAnchor:[12,12]})}).addTo(track.layer);
     if(showLabel){node.bindTooltip('0 м',labelOptions).openTooltip();labels[i]=node.getTooltip()}
@@ -61,9 +86,9 @@ function paintTrack(track:MapTrack){
      part[i]=[p.lat,p.lng];
      line?.setLatLngs(part);hit?.setLatLngs(part);recalculate();
     };
-    node.on('drag',adjust);
+    if(count<=500)node.on('drag',adjust);
     node.on('dragend',()=>{adjust();node.setLatLng(part[i])});
-    node.on('click',(e:any)=>{if(placingRoutePoint||markPlacing||drawingTrack)map.fire('click',{latlng:e.latlng});else if(hit)onTrackStroke(track,e,hit)});
+    node.on('click',(e:any)=>{if(trackClickPlacesSomethingElse())map.fire('click',{latlng:e.latlng})});
    }else if(showLabel){
     const node=L.circleMarker([lat,lng],{radius:4,color:'#fff',weight:2,fillColor:track.color,fillOpacity:1,interactive:false})
      .addTo(track.layer).bindTooltip('0 м',labelOptions).openTooltip();

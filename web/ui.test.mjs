@@ -874,9 +874,11 @@ try{
     assert.equal(await run("tracks[0].parts[0][1].join(',')==='55.81,49.11' && !byId('object-dialog').open"),true,'only the dragged vertex moves');
     const beforeTrackClick=await run("tracks[0].parts[0].length");
     await tap('.track-hit',mobile);
-    assert.equal(await run("byId('object-dialog').open && byId('object-name').value==='Трек 1' && tracks[0].parts[0].length"),beforeTrackClick,'a track stroke opens its settings without adding a point');
-    await tap('#object-dialog .about-close',mobile);
-    await until("!byId('object-dialog').open");
+    await until("tracks[0].parts[0].length===3");
+    assert.equal(await run("!byId('object-dialog').open && tracks[0].parts[0].length"),beforeTrackClick+1,'a track stroke inserts a point without opening the editor');
+    assert.equal(await run("tracks[0].parts[0][2].join(',')==='55.81,49.11' && tracks[0].layer.getLayers().filter(l=>Number.isInteger(l.options?.trackVertex)).length===3"),true,'insertion preserves the endpoint and adds a draggable node');
+    await tap('.track-node[title="Перетащить точку 2"]',mobile);
+    assert.equal(await run("tracks[0].parts[0].length===3 && !byId('object-dialog').open"),true,'tapping an existing node does not duplicate it or open a dialog');
     const gpx='<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Segments</name><trkseg><trkpt lat="55.8" lon="49.1"/><trkpt lat="55.81" lon="49.11"/></trkseg><trkseg><trkpt lat="56.8" lon="50.1"/><trkpt lat="56.81" lon="50.11"/></trkseg></trk></gpx>';
     const kml='<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2"><Document><Placemark><name>Line</name><LineString><coordinates>49.1,55.8,7 49.11,55.81,8</coordinates></LineString></Placemark><Placemark><name>Recorded</name><gx:Track><gx:coord>49.12 55.82 7</gx:coord><gx:coord>49.13 55.83 8</gx:coord></gx:Track></Placemark></Document></kml>';
     const geo=JSON.stringify({type:'FeatureCollection',features:[{type:'Feature',properties:{name:'<b>JSON</b>'},geometry:{type:'MultiLineString',coordinates:[[[49.12,55.82],[49.13,55.83]],[[49.92,55.92],[49.93,55.93]]]}}]});
@@ -888,6 +890,9 @@ try{
     assert.equal(await run("document.querySelector('#track-list b')===null && byId('track-status').textContent.includes('invalid.gpx')"),true);
     assert.ok(await run("tracks[2].meters>2000 && tracks[2].meters<3000"),'disconnected GPX segments do not add a jump to distance');
     assert.deepEqual(await run("tracks[3].parts[0][0]"),[55.8,49.1],'longitude-first formats are decoded correctly');
+    await run("(()=>{map.setView([56.805,50.105],14,{animate:false});const t=tracks[2],p=t.parts[1];t.layer.getLayers().filter(l=>l.options?.className==='track-hit')[1].fire('click',{latlng:L.latLng(56.805,50.105)});const n=t.layer.getLayers().find(l=>l.options?.trackPart===p&&l.options?.trackVertex===1);n.setLatLng([56.806,50.102]);n.fire('dragend');return true})()");
+    assert.deepEqual(await run("tracks[2].parts.map(p=>p.map(c=>c.map(x=>+x.toFixed(5))))"),[[[55.8,49.1],[55.81,49.11]],[[56.8,50.1],[56.806,50.102],[56.81,50.11]]],'inserting and dragging on an imported track changes only the clicked segment');
+    assert.equal(await run("!byId('object-dialog').open"),true);
     await tap('#quick-tracks',mobile);
     assert.equal(await run("!byId('tracks-panel').hidden && byId('track-draw').hidden && tracks.length===6 && byId('track-list').children.length===6"),true,'leaving mode keeps finished tracks in the panel but hides drawing controls');
     await tap('#quick-water',mobile);
@@ -931,6 +936,7 @@ try{
      assert.equal(sentTracks.length,5);
      assert.equal(sentTracks[0][0],'Пеший трек');
      assert.equal(sentTracks[0][3],'blue');
+     assert.deepEqual(sentTracks.find(t=>t[0]==='Segments')[2][1][1],[56.806,50.102],'the shared snapshot contains the edited imported node');
      await rpc('Page.navigate',{url:'about:blank'});
      await until("location.href==='about:blank'");
      await rpc('Page.navigate',{url:trackLink});
@@ -938,6 +944,7 @@ try{
      assert.equal(await run("mapMode==='tracks' && !trackDrawingArmed && drawingTrack===null && !snapshot && !roadLine"),true,'tracks-only links reopen without arming drawing');
      assert.equal(await run("tracks[0].name==='Пеший трек' && tracks[0].color==='#315a93'"),true,'shared links keep track edits');
      assert.deepEqual(await run("tracks.map(t=>t.preset)"),sentTracks.map(t=>t[3]),'sharing keeps the assigned colors instead of rolling again');
+     assert.deepEqual(await run("tracks.find(t=>t.name==='Segments').parts[1][1]"),[56.806,50.102],'a fresh session restores the edited imported node');
      const oldId='oldLine123456789';
      versions.set(oldId,{a:[55.78,49.01],b:[55.79,49.02],route:[[55.78,49.01],[55.79,49.02]],distanceM:2000,locks:[],options:{line:'55.8,49.1;55.81,49.11',rulerEach:'1'}});
      await rpc('Page.navigate',{url:'about:blank'});
@@ -963,6 +970,10 @@ try{
      await tap('#tracks-clear',mobile);
      assert.equal(await run("tracks.length===0 && !drawingTrack && !trackDrawingArmed && removedTrackLayers.every(layer=>!map.hasLayer(layer)) && byId('tracks-clear').hidden && byId('share').hidden"),true,'reset clears imported, drawn and in-progress tracks with no active drawing');
      assert.equal(await run("location.href"),marksOnlyLink,'bulk reset does not replace the original shared URL');
+     await run("(()=>{map.setView([55.8,49.164],17,{animate:false});const p=Array.from({length:600},(_,i)=>[55.8,49.1+i*.0002]);const t=createTrack({name:'Dense',parts:[p],manual:false});paintTrack(t);return true})()");
+     assert.equal(await run("tracks[0].layer.getLayers().filter(l=>Number.isInteger(l.options?.trackVertex)).length"),0,'dense imports do not render all edit handles');
+     await run("tracks[0].layer.getLayers().find(l=>l.options?.className==='track-hit').fire('click',{latlng:L.latLng(55.8,49.1639)});true");
+     assert.deepEqual(await run("[tracks[0].parts[0].length,tracks[0].layer.getLayers().filter(l=>Number.isInteger(l.options?.trackVertex)).length]"),[601,7],'a long track exposes only nearby draggable points after insertion');
     }
    }
    console.log(width+'x'+height+': info, close/focus, zoom, favicon, route, trip estimates and reset OK');
