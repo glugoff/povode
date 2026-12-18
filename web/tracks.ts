@@ -171,7 +171,7 @@ function syncTracksPanel(){
  byId('track-status').hidden=!active;
  byId('track-undo').hidden=!active||!drawingTrack||!drawingPointOrder.length;
  const toggle=byId('track-intermediate') as HTMLInputElement;
- byId('track-intermediate-row').hidden=!active;
+ byId('track-intermediate-row').hidden=!active&&!tracks.some(t=>t.manual);
  toggle.checked=trackEach;
  updateShareButton();
  map.getContainer().classList.toggle('track-drawing',trackDrawingArmed&&active);

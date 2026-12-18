@@ -441,6 +441,11 @@ try{
     assert.equal(await run("tracks[0].parts[0].map(p=>p.join(',')).join(';')"),ruler);
     assert.equal(sharedGets,1,'route loaded by its published ID');
     assert.equal(routeGets,0,'shared routes must not be recomputed');
+    assert.equal(await run("mapMode!=='tracks' && !trackDrawingArmed && !byId('track-intermediate-row').hidden && byId('track-draw').hidden && !byId('trip-dialog').querySelector('#track-intermediate')"),true,'a shared water route with a track shows its toggle without entering drawing mode');
+    await tap('#track-intermediate',mobile);
+    assert.equal(await run("!trackEach && !trackDrawingArmed && !!snapshot && tracks.length===1 && document.querySelectorAll('.track-total').length===1"),true,'turning off intermediate distances preserves the shared track, its final distance, and the water route');
+    await tap('#track-intermediate',mobile);
+    assert.deepEqual(await run("[...document.querySelectorAll('.track-total')].map(e=>e.textContent)"),labels);
     assert.deepEqual(await doubles(),expectedDoubles,'shared link restores ×2 and all values');
     assert.equal(await run("fuelOn.checked && timeOn.checked && fuelRate.value==='12,5' && speed.value==='12' && tripButton.dataset.active==='true'"),true);
     assert.equal(await run("byId('trip-fuel-value').textContent"),expectedFuel);
