@@ -11,6 +11,11 @@ type MarkColor=Exclude<keyof typeof markPalette,'auto'>;
 function isMarkColor(value:unknown):value is MarkColor{
  return typeof value==='string'&&value!=='auto'&&Object.prototype.hasOwnProperty.call(markPalette,value);
 }
+const mapColorPresets=Object.keys(markPalette).filter(isMarkColor);
+function randomMapColor(previous?:MarkColor):MarkColor{
+ const choices=mapColorPresets.filter(color=>color!==previous);
+ return choices[Math.floor(Math.random()*choices.length)];
+}
 type MapMark=P&{label:string;color?:MarkColor};
 const MARK_LIMIT=30;
 let marksEnabled=false,markPlacing=false,mapMarks:MapMark[]=[];
@@ -123,7 +128,7 @@ function editMapMark(point:P,existing?:MapMark,focus?:HTMLElement){
  const index=existing?mapMarks.indexOf(existing):mapMarks.length;
  openObjectEditor({
   title:existing?'Редактировать метку':'Новая метка', name:existing?.label??'',limit:60,
-  color:existing?.color,autoColor:markColor(index),returnFocus:focus??byId('mark-add'),fallback:markEditorFallback,
+  color:existing?existing.color:randomMapColor(mapMarks[mapMarks.length-1]?.color),autoColor:markColor(index),returnFocus:focus??byId('mark-add'),fallback:markEditorFallback,
   save:(name,color)=>{
    const current=existing??{...point,label:name};
    current.label=name;current.color=color;

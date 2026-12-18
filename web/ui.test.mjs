@@ -377,7 +377,7 @@ try{
     assert.deepEqual(await run("readCoordinateList('1,2;91,0')"),[]);
     const shared=await copy();
     assert.match(shared,shortPattern);
-    assert.deepEqual(Object.fromEntries(await optionsFor(shared)),{fuel:'12.5',speed:'12',fuelPrice:'60.5',double:'1',tracks:JSON.stringify([['Трек 1',1,[ruler.split(';').map(p=>p.split(',').map(Number))]]]),trackEach:'1'});
+    assert.deepEqual(Object.fromEntries(await optionsFor(shared)),{fuel:'12.5',speed:'12',fuelPrice:'60.5',double:'1',tracks:JSON.stringify([['Трек 1',1,[ruler.split(';').map(p=>p.split(',').map(Number))],await run('tracks[0].preset')]]),trackEach:'1'});
     sharedGets=0;routeGets=0;
     // A new navigation with no cookies and a cold JS context must load the same snapshot.
     await rpc('Network.clearBrowserCookies');
@@ -717,6 +717,7 @@ try{
     assert.deepEqual(await markControls(),['mark-add','mark-1']);
     assert.equal(await run("byId('mark-stops').querySelector('.track-edit')!==null && byId('mark-stops').querySelector('.track-delete')!==null && !byId('marks-controls').querySelector('input[type=file]')"),true,'marks use editable list rows like tracks, without file upload');
     const placed=await run("JSON.stringify(mapMarks[0])");
+    assert.equal(await run("isMarkColor(mapMarks[0].color)"),true,'a new mark starts with a color from the palette');
     assert.equal(await run("!markPlacing && markTarget===null && byId('mark-1').getAttribute('aria-pressed')==='false'"),true,'saving clears the marker selection');
     await run("map.fire('click',{latlng:L.latLng(55.84,49.16)});true");
     assert.equal(await run("JSON.stringify(mapMarks[0])"),placed,'a bare map tap leaves the new marker in place');
@@ -734,14 +735,15 @@ try{
     await run("marksLayer.getLayers()[0].getTooltip().getElement().click();true");
     assert.equal(await run("byId('object-dialog').open && !byId('object-delete').hidden"),true);
     const markTone=()=>run("getComputedStyle(byId('mark-1').querySelector('.track-dot')).backgroundColor");
-    const autoTone=await markTone();
+    const initialTone=await markTone();
     await tap('#object-color-toggle',mobile);
-    assert.equal(await run("!byId('object-palette').hidden && byId('object-palette').querySelectorAll('button').length===7 && byId('object-color-auto').getAttribute('aria-pressed')==='true'"),true);
-    await tap('#object-color-red',mobile);
-    assert.equal(await run("objectEditorColor"),'red');
+    assert.equal(await run("!byId('object-palette').hidden && byId('object-palette').querySelectorAll('button').length===7 && byId('object-color-'+mapMarks[0].color).getAttribute('aria-pressed')==='true'"),true);
+    const anotherMarkColor=(await run("mapMarks[0].color"))==='red'?'green':'red';
+    await tap('#object-color-'+anotherMarkColor,mobile);
+    assert.equal(await run("objectEditorColor"),anotherMarkColor);
     await tap('#object-dialog .about-close',mobile);
     await until("!byId('object-dialog').open");
-    assert.equal(await markTone(),autoTone,'closing without Save does not recolor the mark');
+    assert.equal(await markTone(),initialTone,'closing without Save does not recolor the mark');
     await run("marksLayer.getLayers()[0].getTooltip().getElement().click();true");
     await tap('#object-color-toggle',mobile);
     await tap('#object-color-blue',mobile);
@@ -762,6 +764,7 @@ try{
     await input('object-name','Вторая метка');
     await tap('#object-save',mobile);
     await until("mapMarks.length===2 && !byId('object-dialog').open");
+    assert.equal(await run("mapMarks.every(m=>isMarkColor(m.color)) && mapMarks[0].color!==mapMarks[1].color"),true,'the next mark gets a different palette color');
     assert.equal(await run("(()=>{const chips=[...document.querySelectorAll('#mark-stops .track-dot')].map(e=>getComputedStyle(e).backgroundColor), dots=[...markPins.values()].map(p=>getComputedStyle(p.getElement().querySelector('.map-note-dot')).backgroundColor); return new Set(chips).size===2 && chips.join(',')===dots.join(',')})()"),true,'each marker has a distinct color shared with its button');
     await tap('#mark-1',mobile);
     assert.deepEqual(await run("[...document.querySelectorAll('.route-key[aria-pressed=true],.mark-choice[aria-pressed=true]')].map(e=>e.id)"),['mark-1']);
@@ -880,6 +883,7 @@ try{
     const files=[['test.gpx',gpx],['test.kml',kml],['test.geojson',geo],['invalid.gpx','<!DOCTYPE x><gpx/>']];
     await run("(()=>{const dt=new DataTransfer();for(const [name,data] of "+JSON.stringify(files)+")dt.items.add(new File([data],name));const el=byId('track-files');el.files=dt.files;el.dispatchEvent(new Event('change'));return true})()");
     await until("tracks.length===6 && !importingTracks");
+    assert.equal(await run("tracks.every((t,i)=>isMarkColor(t.preset) && t.color===markPalette[t.preset].tone && (i===0||t.preset!==tracks[i-1].preset))"),true,'drawn and imported tracks receive palette colors without adjacent repeats');
     assert.deepEqual(await run("tracks.slice(2).map(t=>[t.name,t.parts.length])"),[['Segments',2],['Line',1],['Recorded',1],['<b>JSON</b>',2]]);
     assert.equal(await run("document.querySelector('#track-list b')===null && byId('track-status').textContent.includes('invalid.gpx')"),true);
     assert.ok(await run("tracks[2].meters>2000 && tracks[2].meters<3000"),'disconnected GPX segments do not add a jump to distance');
@@ -900,12 +904,13 @@ try{
     await tap('#track-list .track-delete',mobile);
     assert.equal(await run("tracks.length===5 && tracks[0].name==='Трек 2'"),true,'a single track can be removed without clearing the others');
     await tap('#track-list .track-edit',mobile);
+    const originalTrackColor=await run("tracks[0].preset");
     await input('object-name','Не сохранять');
     await tap('#object-color-toggle',mobile);
     await tap('#object-color-red',mobile);
     await tap('#object-dialog .about-close',mobile);
     await until("!byId('object-dialog').open");
-    assert.equal(await run("tracks[0].name==='Трек 2' && !tracks[0].preset"),true,'closing discards both name and color');
+    assert.deepEqual(await run("[tracks[0].name,tracks[0].preset]"),['Трек 2',originalTrackColor],'closing discards both name and color');
     await tap('#track-list .track-edit',mobile);
     assert.deepEqual(await run("[byId('object-dialog').open,byId('object-title').textContent,byId('object-name').value]"),[true,'Редактировать трек','Трек 2']);
     await input('object-name','Пеший трек');
@@ -932,13 +937,14 @@ try{
      await until("typeof tracks!=='undefined' && tracks.length===5");
      assert.equal(await run("mapMode==='tracks' && !trackDrawingArmed && drawingTrack===null && !snapshot && !roadLine"),true,'tracks-only links reopen without arming drawing');
      assert.equal(await run("tracks[0].name==='Пеший трек' && tracks[0].color==='#315a93'"),true,'shared links keep track edits');
+     assert.deepEqual(await run("tracks.map(t=>t.preset)"),sentTracks.map(t=>t[3]),'sharing keeps the assigned colors instead of rolling again');
      const oldId='oldLine123456789';
      versions.set(oldId,{a:[55.78,49.01],b:[55.79,49.02],route:[[55.78,49.01],[55.79,49.02]],distanceM:2000,locks:[],options:{line:'55.8,49.1;55.81,49.11',rulerEach:'1'}});
      await rpc('Page.navigate',{url:'about:blank'});
      await until("location.href==='about:blank'");
      await rpc('Page.navigate',{url:pageURL+'#r='+oldId});
      await until("typeof snapshot!=='undefined' && !!snapshot");
-     assert.equal(await run("tracks.length===1 && tracks[0].name==='Линейка' && trackEach && !drawingTrack"),true,'legacy ruler links become a saved track');
+     assert.equal(await run("tracks.length===1 && tracks[0].name==='Линейка' && !tracks[0].preset && trackEach && !drawingTrack"),true,'legacy ruler links become a saved track');
      await rpc('Page.navigate',{url:'about:blank'});
      await until("location.href==='about:blank'");
      await rpc('Page.navigate',{url:marksOnlyLink});

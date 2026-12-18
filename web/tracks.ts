@@ -11,6 +11,9 @@ function createTrack(input:TrackInput){
  const track:MapTrack={...input,id,color:input.preset?markPalette[input.preset].tone:automaticTrackColor(id),layer:L.featureGroup().addTo(map),meters:0};
  tracks.push(track);return track;
 }
+function createNewTrack(input:TrackInput){
+ return createTrack({...input,preset:randomMapColor(tracks[tracks.length-1]?.preset)});
+}
 function updateTrackLength(track:MapTrack){
  const row=byId('track-list').querySelector('[data-track="'+track.id+'"] .track-length');
  if(row)row.textContent=trackDistance(track.meters);
@@ -138,7 +141,7 @@ function startTrack(){
 function addTrackPoint(p:P){
  if(!trackDrawingArmed||mapMode!=='tracks')return;
  const first=!drawingTrack;
- const track=drawingTrack??(drawingTrack=createTrack({name:'Трек '+(trackId+1),parts:[[]],manual:true}));
+ const track=drawingTrack??(drawingTrack=createNewTrack({name:'Трек '+(trackId+1),parts:[[]],manual:true}));
  const part=track.parts[0];
  if(part.length>=500||trackPointCount()>=TRACK_POINTS_LIMIT){trackStatus('Предел точек. Нажми «Готово».');return}
  const next:[number,number]=[Number(p.lat.toFixed(5)),Number(p.lng.toFixed(5))],prev=part[part.length-1];
@@ -163,7 +166,7 @@ async function loadTrackFiles(files:File[]){
    const data=readTrackFile(new TextDecoder(encoding).decode(bytes),file.name);
    if(tracks.length+data.length>TRACK_COUNT_LIMIT||trackPointCount()+trackPointCount(data)>TRACK_POINTS_LIMIT)
     throw new Error('достигнут лимит треков или точек');
-   for(const input of data){const t=createTrack(input);paintTrack(t);loaded.push(t)}
+   for(const input of data){const t=createNewTrack(input);paintTrack(t);loaded.push(t)}
   }catch(e){if(rejected.length<3)rejected.push((trackName(file.name)||'Файл')+': '+(e instanceof Error?e.message:'не удалось прочитать'))}
  }
  importingTracks=false;
