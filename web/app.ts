@@ -44,6 +44,7 @@ function focusMapMode(mode:MapMode|null){
  }
  if(mode)setRouteDetails(true);
  paintPointSelection();
+ if(mode)revealMapMode(mode);
 }
 function readCoordinateList(value:string|null):[number,number][] {
  if(!value||value.length>2400)return [];
@@ -453,6 +454,11 @@ function setRouteDetails(open:boolean){
  if(!open&&routeDetails.contains(document.activeElement)&&compactRouteScreen.matches)routeDetailsToggle.focus({preventScroll:true});
 }
 routeDetailsToggle.onclick=()=>setRouteDetails(routePanel.dataset.collapsed==='true');
+function revealMapMode(mode:MapMode){
+ const id={water:'water-panel',road:'road-panel',marks:'marks-controls',tracks:'tracks-panel'}[mode];
+ const top=byId(id).getBoundingClientRect().top-routeDetails.getBoundingClientRect().top;
+ if(routeDetails.scrollHeight>routeDetails.clientHeight)routeDetails.scrollTop+=top;
+}
 function finishRoutePanel(){
  if(!placingRoutePoint&&!markPlacing&&mapMode!=='marks'&&mapMode!=='tracks')setRouteDetails(false);
 }
@@ -766,6 +772,7 @@ function restoreMapOptions(params:URLSearchParams){
  restoreTracks(params);
  updateTrip();
 }
+bindObjectEditor();
 bindRoadControls();
 bindMarksControls();
 bindTracks();

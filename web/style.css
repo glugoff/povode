@@ -249,22 +249,22 @@
 .panel .tabs :is(.add-route-point,.remove-route-point,#mark-add)>:is(.letter,.mark-key){color:inherit;background:transparent;border:0}
 .map-note-dot{width:24px;height:24px;border:2px solid #fff;box-shadow:0 2px 6px #0004}
 .leaflet-tooltip.map-note-label{width:max-content;white-space:normal;overflow-wrap:anywhere;max-width:min(160px,36vw);color:#742943;border-color:#dfaabd;font-weight:600;pointer-events:none}
-:is(#mark-dialog,#track-dialog){width:min(23rem,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;touch-action:manipulation;padding:16px 18px;border:1px solid #e4eeec;border-radius:17px;color:#172e35;background:#fff;box-shadow:0 12px 42px #12303d36}
-:is(#mark-dialog,#track-dialog)::backdrop{background:#102a35a0}
-:is(#mark-dialog,#track-dialog) h2{margin:0;font-size:20px}
-:is(#mark-dialog,#track-dialog) .about-close{display:grid;place-items:center;padding:0}
-:is(#mark-form,#track-edit-form) label{display:block;margin:10px 0 4px;color:#38525a;font-size:13px}
-:is(#mark-label,#track-name){width:100%;min-height:44px;border:1px solid #789f96;border-radius:8px;padding:8px 10px;font:16px system-ui,sans-serif}
-:is(#mark-color-toggle,#track-color-toggle){display:flex;align-items:center;gap:8px;min-height:44px;margin-top:8px;padding:4px 10px;border-radius:8px;font-size:13px;font-weight:600}
+#object-dialog{width:min(23rem,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;touch-action:manipulation;padding:16px 18px;border:1px solid #e4eeec;border-radius:17px;color:#172e35;background:#fff;box-shadow:0 12px 42px #12303d36}
+#object-dialog::backdrop{background:#102a35a0}
+#object-dialog h2{margin:0;font-size:20px}
+#object-dialog .about-close{display:grid;place-items:center;padding:0}
+#object-form label{display:block;margin:10px 0 4px;color:#38525a;font-size:13px}
+#object-name{width:100%;min-height:44px;border:1px solid #789f96;border-radius:8px;padding:8px 10px;font:16px system-ui,sans-serif}
+#object-color-toggle{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:8px;padding:4px 10px;border-radius:8px;font-size:13px;font-weight:600}
 .mark-color-preview{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--swatch);color:#fff;font-size:11px;font-weight:700}
-:is(#mark-palette,#track-palette){display:flex;flex-wrap:wrap;gap:2px;min-width:0;margin:6px 0 0;padding:0;border:0}
-:is(#mark-palette,#track-palette)[hidden]{display:none}
-:is(#mark-palette,#track-palette) legend{padding:0;color:#38525a;font-size:12px}
+#object-palette{display:flex;flex-wrap:wrap;gap:2px;min-width:0;margin:6px 0 0;padding:0;border:0}
+#object-palette[hidden]{display:none}
+#object-palette legend{padding:0;color:#38525a;font-size:12px}
 .mark-swatch{display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:8px;background:transparent;touch-action:manipulation}
 .mark-swatch[aria-pressed=true] span{outline:2px solid var(--swatch);outline-offset:3px}
 .mark-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:12px}
 .mark-actions button{min-height:44px;border-radius:8px;padding:6px 12px}
-#mark-delete{margin-right:auto;color:#822f52}
+#object-delete{margin-right:auto;color:#822f52}
 #mark-save{background:#075d66;color:#fff;font-weight:650}
 @media (max-width:600px), (hover:none) and (pointer:coarse) and (max-height:480px){
  .quick-modes{flex:none;padding:5px 8px;margin:0}
@@ -296,4 +296,6 @@
 }
 
 .track-edit{display:grid;place-items:center;min-width:44px;padding:0;color:#52686f}
-#track-save{margin-left:auto;background:#075d66;color:#fff;font-weight:650}
+#object-save{margin-left:auto;background:#075d66;color:#fff;font-weight:650}
+
+#mark-edit[hidden]{display:none}

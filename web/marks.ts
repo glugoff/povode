@@ -16,8 +16,6 @@ const MARK_LIMIT=30;
 let marksEnabled=false,markPlacing=false,mapMarks:MapMark[]=[];
 let marksLayer:any, markTarget:MapMark|null=null;
 const markPins=new Map<MapMark,any>();
-let markDraft:{point:P,existing?:MapMark}|null=null;
-let markReturnFocus:HTMLElement|null=null;
 function readMapMarks(raw:string|null):MapMark[]{
  if(!raw||raw.length>13000)return [];
  try{
@@ -42,6 +40,7 @@ function markColor(i:number,color?:MarkColor){
 function syncMarkSelection(){
  const adding=markPlacing&&markTarget===null;
  byId('mark-add').setAttribute('aria-pressed',String(adding));
+ byId('mark-edit').hidden=!markPlacing||!markTarget;
  mapMarks.forEach((mark,i)=>{
   const selected=markPlacing&&mark===markTarget;
   document.getElementById('mark-'+(i+1))?.setAttribute('aria-pressed',String(selected));
@@ -99,19 +98,25 @@ function setMarksEnabled(on:boolean){
  else{cancelMarkPlacement();if(mapMode==='marks')focusMapMode(null)}
  renderMapMarks();paintPointSelection();
 }
+function markEditorFallback(){
+ const add=byId('mark-add') as HTMLButtonElement;
+ return add.getClientRects().length&&!add.disabled?add:byId('quick-marks');
+}
 function editMapMark(point:P,existing?:MapMark,focus?:HTMLElement){
- const dialog=byId('mark-dialog') as HTMLDialogElement;
- if(dialog.open)return;
+ if((byId('object-dialog') as HTMLDialogElement).open)return;
  cancelMarkPlacement();
- markDraft={point,existing};markReturnFocus=focus??byId('mark-add');
- byId('mark-title').textContent=existing?'Редактировать метку':'Новая метка';
- byId('mark-delete').hidden=!existing;
- const input=byId('mark-label') as HTMLInputElement;
- input.value=existing?.label??'';input.setCustomValidity('');
- setMarkPaletteOpen(false);
- markDraftColor=existing?.color;
- updateMarkColorPreview();
- dialog.showModal();input.focus();input.select();
+ const index=existing?mapMarks.indexOf(existing):mapMarks.length;
+ openObjectEditor({
+  title:existing?'Редактировать метку':'Новая метка', name:existing?.label??'',limit:60,
+  color:existing?.color,autoColor:markColor(index),returnFocus:focus??byId('mark-add'),fallback:markEditorFallback,
+  save:(name,color)=>{
+   const current=existing??{...point,label:name};
+   current.label=name;current.color=color;
+   if(!existing&&mapMarks.length<MARK_LIMIT)mapMarks.push(current);
+   setMarkPlacement(false);renderMapMarks();return markEditorFallback();
+  },
+  remove:existing?()=>{removeMapMark(existing);return markEditorFallback()}:undefined,
+ });
 }
 function placeMapMark(p:P){
  if(!marksEnabled||!markPlacing)return;
@@ -121,45 +126,15 @@ function placeMapMark(p:P){
   setMarkPlacement(true,markTarget,false);
  }else if(mapMarks.length<MARK_LIMIT)editMapMark(p);
 }
-function setMarkPaletteOpen(open:boolean){
- byId('mark-palette').hidden=!open;
- byId('mark-color-toggle').setAttribute('aria-expanded',String(open));
-}
-let markDraftColor:MarkColor|undefined;
-function selectedMarkColor(){return markDraftColor}
-function updateMarkColorPreview(){
- const index=markDraft?.existing?mapMarks.indexOf(markDraft.existing):mapMarks.length;
- const tone=markColor(index,selectedMarkColor());
- byId('mark-color-toggle').style.setProperty('--swatch',tone);
- byId('mark-color-auto').style.setProperty('--swatch',markColor(index));
- for(const button of byId('mark-palette').querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.id==='mark-color-'+(markDraftColor??'auto')));
-}
 function removeMapMark(mark:MapMark){
  mapMarks=mapMarks.filter(item=>item!==mark);
  cancelMarkPlacement();renderMapMarks();paintPointSelection();
 }
-function mountPresetPalette(palette:HTMLElement,prefix:string,onPick:(color:MarkColor|undefined)=>void){
- for(const [code,{name,tone}] of Object.entries(markPalette)){
-  const button=document.createElement('button');
-  button.type='button';button.id=prefix+code;button.className='mark-swatch';
-  button.title=name;button.setAttribute('aria-label',name);button.style.setProperty('--swatch',tone||'#963458');
-  const dot=document.createElement('span');dot.className='mark-color-preview';dot.setAttribute('aria-hidden','true');
-  if(code==='auto')dot.textContent='А';
-  button.append(dot);palette.append(button);
-  button.onclick=()=>onPick(isMarkColor(code)?code:undefined);
- }
-}
 function bindMarksControls(){
- const palette=byId('mark-palette');
- mountPresetPalette(palette,'mark-color-',color=>{
-  markDraftColor=color;
-  updateMarkColorPreview();setMarkPaletteOpen(false);
-  byId('mark-color-toggle').focus({preventScroll:true});
- });
- byId('mark-color-toggle').onclick=()=>setMarkPaletteOpen(palette.hidden);
  marksLayer=L.layerGroup().addTo(map);
- const dialog=byId('mark-dialog') as HTMLDialogElement;
- const input=byId('mark-label') as HTMLInputElement;
+ const edit=byId('mark-edit');
+ edit.innerHTML=pencilIcon;
+ edit.onclick=()=>{if(markTarget)editMapMark(markTarget,markTarget,edit)};
  const add=byId('mark-add'), remove=byId('mark-remove');
  remove.onclick=()=>{
   const last=mapMarks[mapMarks.length-1];
@@ -169,27 +144,4 @@ function bindMarksControls(){
   target.focus({preventScroll:true});
  };
  add.onclick=()=>{if(!deselectIfPressed(add)&&mapMarks.length<MARK_LIMIT)setMarkPlacement(true)};
- input.oninput=()=>input.setCustomValidity('');
- byId('mark-form').onsubmit=event=>{
-  event.preventDefault();
-  if(!markDraft)return;
-  const label=input.value.trim();
-  if(!label||/[\x00-\x1f\x7f]/.test(label)){input.setCustomValidity('Введи подпись метки.');input.reportValidity();return}
-  const current:MapMark=markDraft.existing??{lat:markDraft.point.lat,lng:markDraft.point.lng,label};
-  current.label=label;current.color=selectedMarkColor();
-  if(!markDraft.existing&&mapMarks.length<MARK_LIMIT)mapMarks.push(current);
-  setMarkPlacement(false);renderMapMarks();
-  markReturnFocus=mapMarks.length<MARK_LIMIT?byId('mark-add'):byId('quick-marks');
-  dialog.close();
- };
- byId('mark-delete').onclick=()=>{
-  if(!markDraft?.existing)return;
-  removeMapMark(markDraft.existing);dialog.close();
- };
- dialog.addEventListener('close',()=>{
-  if(dialog.open)return; // A queued close must not discard a newly opened draft.
-  markDraft=null;
-  (markReturnFocus?.isConnected?markReturnFocus:byId('mark-add')).focus({preventScroll:true});
-  markReturnFocus=null;
- });
 }

@@ -10,4 +10,4 @@ fs.copyFileSync('web/style.css','web/dist/style-v'+version+'.css');
 fs.copyFileSync('web/favicon.svg','web/dist/favicon.svg');
 for(const x of ['leaflet.css','leaflet.js','leaflet.js.map','images']) fs.cpSync(path.join(modules,'leaflet','dist',x),'web/dist/leaflet/'+x,{recursive:true});
 fs.copyFileSync(path.join(modules,'leaflet','LICENSE'),'web/dist/leaflet/LICENSE');
-cp.execFileSync(process.execPath,[path.join(modules,'typescript','bin','tsc'),'--strict','--target','ES2020','--outFile','web/dist/app-v'+version+'.js','web/retry.ts','web/road.ts','web/marks.ts','web/track-file.ts','web/tracks.ts','web/app.ts'],{stdio:'inherit'});
+cp.execFileSync(process.execPath,[path.join(modules,'typescript','bin','tsc'),'--strict','--target','ES2020','--outFile','web/dist/app-v'+version+'.js','web/retry.ts','web/road.ts','web/marks.ts','web/editor.ts','web/track-file.ts','web/tracks.ts','web/app.ts'],{stdio:'inherit'});
