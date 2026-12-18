@@ -32,8 +32,11 @@ let mapMode:MapMode|null=null;
 let placingRoutePoint=false;
 function focusMapMode(mode:MapMode|null){
  if(mapMode===mode)return;
- if(mapMode==='tracks')finishTrack();
+ const previous=mapMode;
+ if(previous==='tracks')finishTrack();
  mapMode=mode;active=null;roadActive=null;placingRoutePoint=false;
+ if(previous==='water')discardWaterDraft();
+ if(previous==='road')discardRoadDraft();
  cancelMarkPlacement();
  for(const id of ['status','road-status']){
   const hint=byId(id);
@@ -234,8 +237,18 @@ async function finishDrag(k:Key,marker:any){
  finally{if(pending===current)pending=null}
 
 }
-function clear(){
- pending?.abort();pending=null;resetSnapshot();removeLine();result.hidden=true;warn('');
+function discardWaterDraft(){
+ const missing=keys.findIndex(k=>!points[k]);
+ if(snapshot){
+  const keep=(snapshot.via?.length??0)+2;
+  if(keys.length>keep&&missing>=keep){
+   for(const k of keys.splice(keep)){if(pins[k])map.removeLayer(pins[k]);delete pins[k];delete points[k];delete dragState[k];byId('pick-'+k).remove()}
+   addButton.disabled=false;refreshPointRoles();
+  }
+ }else if((keys.length>2||keys.some(k=>points[k]))&&(missing>=0||!pending))clear(false);
+}
+function clear(clearLink=true){
+ pending?.abort();pending=null;resetSnapshot(clearLink);removeLine();result.hidden=true;warn('');
  for(const k of keys)if(pins[k])map.removeLayer(pins[k]);
  pins={};points={a:null,b:null};keys=['a','b'];extraButtons.replaceChildren();
  addButton.disabled=false;clearButton.hidden=true;refreshPointRoles();
@@ -294,8 +307,9 @@ map.on('click',(e:any)=>{
  if(mapMode==='road'){if(roadEnabled&&roadActive)placeRoad(roadActive,p);return}
  if(mapMode!=='water'||active===null)return;
  pending?.abort();pending=null;
+ const extending=!!snapshot&&keys.indexOf(active)>=(snapshot.via?.length??0)+2;
  point(active,p);
- if(nextMissing()){resetSnapshot();removeLine();result.hidden=true;warn('');return}
+ if(nextMissing()){if(!extending){resetSnapshot();removeLine();result.hidden=true;warn('')}return}
  placingRoutePoint=false;paintPointSelection();
  void route();
 });
@@ -574,9 +588,9 @@ function shareToast(message=''){
  el.textContent=message;
  if(message)toastTimer=window.setTimeout(()=>{el.textContent=''},4500);
 }
-function resetSnapshot(){
+function resetSnapshot(clearLink=true){
  snapshot=null;savedLink=null;byId('share').hidden=true;clearButton.hidden=keys.length===2;shareToast();updateTrip();
- if(location.hash.startsWith('#r='))history.replaceState(null,'',location.pathname+location.search);
+ if(clearLink&&location.hash.startsWith('#r='))history.replaceState(null,'',location.pathname+location.search);
 }
 function drawSnapshot(s:Snapshot,legEnds?:number[]){
  const outline=L.polyline(s.route,{color:'#fff',opacity:.93,weight:9,bubblingMouseEvents:false,smoothFactor:0,lineJoin:'round',lineCap:'round'});
@@ -629,7 +643,7 @@ function tripLinkParams(){
  if(roadEnabled){
   params.set('roads','1');
   writeTripParams(params,appliedRoadTrip,appliedRoadFuelPrice,appliedRoadDouble,'road');
-  const stops=roadKeys.map(key=>roadPoints[key]);
+  const stops=roadKeys.slice(0,roadCompleteCount).map(key=>roadPoints[key]);
   if(roadMeters!==null&&stops.every(p=>p))params.set('roadVia',stops.map(p=>[p!.lat,p!.lng].map(x=>Number(x.toFixed(5))).join(',')).join(';'));
  }
  return params;

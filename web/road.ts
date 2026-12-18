@@ -5,6 +5,7 @@ let roadActive:RoadKey|null=null;
 let roadPoints:Partial<Record<RoadKey,P>>={};
 let roadPins:Partial<Record<RoadKey,any>>={};
 let roadLine:any, roadPending:AbortController|null=null, roadMeters:number|null=null;
+let roadCompleteCount=0;
 function pickRoad(k:RoadKey|null){
  roadActive=k;
  if(k){
@@ -41,9 +42,18 @@ function invalidateRoad(){
  setRouteDetails(true);
  roadPending?.abort();roadPending=null;
  if(roadLine){map.removeLayer(roadLine);roadLine=null}
- roadMeters=null;byId('road-distance').hidden=true;updateTrip();
+ roadMeters=null;roadCompleteCount=0;byId('road-distance').hidden=true;updateTrip();
 }
-function clearRoad(){
+function discardRoadDraft(){
+ const missing=roadKeys.findIndex(k=>!roadPoints[k]);
+ if(roadMeters!==null){
+  if(roadKeys.length>roadCompleteCount&&missing>=roadCompleteCount){
+   for(const k of roadKeys.splice(roadCompleteCount)){if(roadPins[k])map.removeLayer(roadPins[k]);delete roadPins[k];delete roadPoints[k];byId('road-'+k).remove()}
+   (byId('road-add') as HTMLButtonElement).disabled=false;refreshRoadRoles();
+  }
+ }else if((roadKeys.length>2||roadKeys.some(k=>roadPoints[k]))&&(missing>=0||!roadPending))clearRoad(false);
+}
+function clearRoad(clearLink=true){
  invalidateRoad();
  for(const marker of Object.values(roadPins))map.removeLayer(marker);
  roadPoints={};roadPins={};roadKeys=['a','b'];
@@ -51,7 +61,7 @@ function clearRoad(){
  byId('road-clear').hidden=true;
  byId('road-status').textContent='';
  const params=new URLSearchParams(location.hash.slice(1));
- if(!snapshot&&(params.get('roads')==='1'||params.has('r')))history.replaceState(null,'',location.pathname+location.search);
+ if(clearLink&&!snapshot&&(params.get('roads')==='1'||params.has('r')))history.replaceState(null,'',location.pathname+location.search);
 }
 function setRoadEnabled(on:boolean){
  if(on===roadEnabled)return;
@@ -79,7 +89,9 @@ function markRoad(k:RoadKey,p:P){
 }
 function placeRoad(k:RoadKey,p:P){
  if(!roadEnabled)return;
- invalidateRoad();markRoad(k,p);advanceRoad(k,true);
+ const extending=roadMeters!==null&&roadKeys.indexOf(k)>=roadCompleteCount&&roadKeys.some(key=>key!==k&&!roadPoints[key]);
+ if(!extending)invalidateRoad();
+ markRoad(k,p);advanceRoad(k,true);
 }
 function removeRoadStop(){
  if(roadKeys.length<=2)return;
@@ -132,7 +144,7 @@ async function calculateRoad(fit:boolean){
     const [lat,lng]=v.points![i];roadPoints[key]={lat,lng};roadPins[key]?.setLatLng([lat,lng]);
    });
   }
-  roadMeters=v.distanceM;distance.textContent=tripDistance(Math.round(roadMeters));distance.hidden=false;status.textContent='';updateTrip();finishRoutePanel();
+  roadCompleteCount=requestKeys.length;roadMeters=v.distanceM;distance.textContent=tripDistance(Math.round(roadMeters));distance.hidden=false;status.textContent='';updateTrip();finishRoutePanel();
   if(fit){
    const bounds=roadLine.getBounds();
    if(line)bounds.extend(line.getBounds());

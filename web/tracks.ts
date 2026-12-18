@@ -29,13 +29,16 @@ function paintTrack(track:MapTrack){
 function trackStatus(message=''){byId('track-status').textContent=message}
 function syncTracksPanel(){
  const panel=byId('tracks-panel');
- panel.hidden=mapMode!=='tracks';
+ const active=mapMode==='tracks';
+ panel.hidden=!active&&tracks.length===0;
  const draw=byId('track-draw') as HTMLButtonElement,load=byId('track-load') as HTMLButtonElement;
  draw.textContent=drawingTrack?'Готово':'Рисовать';
  draw.setAttribute('aria-pressed',String(!!drawingTrack));
  draw.disabled=!drawingTrack&&tracks.length>=TRACK_COUNT_LIMIT;
  load.disabled=importingTracks||tracks.length>=TRACK_COUNT_LIMIT;
- byId('track-undo').hidden=!drawingTrack?.parts[0]?.length;
+ draw.hidden=load.hidden=!active;
+ byId('track-status').hidden=!active;
+ byId('track-undo').hidden=!active||!drawingTrack?.parts[0]?.length;
  byId('track-share').hidden=!hasShareableTracks();
  map.getContainer().classList.toggle('track-drawing',!!drawingTrack&&mapMode==='tracks');
 }
