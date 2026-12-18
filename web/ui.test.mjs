@@ -154,7 +154,7 @@ try{
    assert.equal(await run("document.querySelector('#about-dialog').open && !points.a && !points.b"),true);
    assert.match(await run('document.title'),/Измерить расстояние по реке/);
    assert.deepEqual(await run("[byId('support-link').href, byId('support-link').target, byId('support-link').rel]"),['https://pay.cloudtips.ru/p/212c9c0a','_blank','noopener noreferrer']);
-   assert.equal(await run("(()=>{const b=byId('support-link'), r=b.getBoundingClientRect(), c=b.closest('.about-support').getBoundingClientRect();return Math.abs((r.left+r.right-c.left-c.right)/2)<1 && r.height>=44 && getComputedStyle(b.closest('.about-support')).textAlign==='center'})()"),true,'support button is centered within its card and remains tappable');
+   assert.equal(await run("(()=>{const b=byId('support-link'), card=b.closest('.about-support'), p=card.querySelector('p'), r=b.getBoundingClientRect();return Math.abs(r.left-p.getBoundingClientRect().left)<1 && r.height>=44 && p.querySelectorAll('br').length===1 && p.innerText.split(String.fromCharCode(10)).length===2})()"),true,'support button lines up with its two-line description');
    const initialURL=await run('location.href');
    await tap('#open-guide',mobile);
    await until("byId('guide-dialog').open && byId('guide-content').children.length===3");
