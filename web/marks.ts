@@ -79,14 +79,26 @@ function renderMapMarks(){
   const label=document.createElement('span');
   label.textContent=mark.label;label.style.color=color;
   const pin=L.marker([mark.lat,mark.lng],{draggable:true,autoPan:true,bubblingMouseEvents:false,
-   title:mark.label,alt:'Метка '+number+': '+mark.label,
+   title:'Перетащить метку: '+mark.label,alt:'Метка '+number+': '+mark.label,
    icon:L.divIcon({className:'div-point',html:dot,iconSize:[24,24],iconAnchor:[12,12]})});
-  pin.bindTooltip(label,{permanent:true,interactive:false,direction:'auto',offset:[9,0],className:'map-note-label'});
-  pin.on('click',()=>editMapMark(mark,mark,pin.getElement()));
-  pin.on('dragstart',()=>setMarkPlacement(true,mark,false));
+  pin.bindTooltip(label,{permanent:true,interactive:true,bubblingMouseEvents:false,direction:'auto',offset:[9,0],className:'map-note-label'});
+  pin.on('tooltipopen',({tooltip}:any)=>{
+   const el=tooltip.getElement() as HTMLElement;
+   if(!el||el.dataset.editBound)return;
+   el.dataset.editBound='true';el.tabIndex=0;
+   el.setAttribute('role','button');el.setAttribute('aria-label','Редактировать метку: '+mark.label);
+   el.title='Редактировать метку';
+   L.DomEvent.disableClickPropagation(el);
+   el.addEventListener('click',event=>{event.stopPropagation();editMapMark(mark,mark,el)});
+   el.addEventListener('keydown',event=>{
+    if(event.key!=='Enter'&&event.key!==' ')return;
+    event.preventDefault();event.stopPropagation();editMapMark(mark,mark,el);
+   });
+  });
+  pin.on('dragstart',cancelMarkPlacement);
   pin.on('dragend',()=>{
    const p=map.wrapLatLng(pin.getLatLng());
-   mark.lat=p.lat;mark.lng=p.lng;setMarkPlacement(true,mark,false);
+   mark.lat=p.lat;mark.lng=p.lng;cancelMarkPlacement();
   });
   marksLayer.addLayer(pin);markPins.set(mark,pin);
  });

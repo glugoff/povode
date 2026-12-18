@@ -244,7 +244,7 @@
 .panel .tabs :is(.add-route-point,.remove-route-point)>.letter,
 #road-panel .tabs :is(.add-route-point,.remove-route-point)>.letter{color:inherit;background:transparent;border:0}
 .map-note-dot{width:24px;height:24px;border:2px solid #fff;box-shadow:0 2px 6px #0004}
-.leaflet-tooltip.map-note-label{width:max-content;white-space:normal;overflow-wrap:anywhere;max-width:min(160px,36vw);color:#742943;border-color:#dfaabd;font-weight:600;pointer-events:none}
+.leaflet-tooltip.map-note-label{width:max-content;white-space:normal;overflow-wrap:anywhere;max-width:min(160px,36vw);color:#742943;border-color:#dfaabd;font-weight:600;pointer-events:auto;cursor:pointer}
 #object-dialog{width:min(23rem,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;touch-action:manipulation;padding:16px 18px;border:1px solid #e4eeec;border-radius:17px;color:#172e35;background:#fff;box-shadow:0 12px 42px #12303d36}
 #object-dialog::backdrop{background:#102a35a0}
 #object-dialog h2{margin:0;font-size:20px}
@@ -295,3 +295,11 @@
 #object-save{margin-left:auto;background:#075d66;color:#fff;font-weight:650}
 
 .marks-controls .track-actions button[aria-pressed=true],.marks-controls .track-view[aria-pressed=true]{color:#822f52;background:#f8e4ed;box-shadow:inset 0 0 0 1px #c389a1}
+
+.track-hit{cursor:pointer;pointer-events:stroke}
+.track-hit:focus-visible{stroke:#7436a3;stroke-opacity:.55;outline:none}
+.track-node{display:grid;place-items:center;background:transparent;cursor:grab}
+.track-node-dot{width:11px;height:11px;border:2px solid #fff;border-radius:50%;box-shadow:0 1px 5px #0005}
+.track-node:hover .track-node-dot,.track-node:focus-visible .track-node-dot{width:15px;height:15px}
+.leaflet-dragging .track-node,.leaflet-dragging .div-point{cursor:grabbing}
+.map-note-label:hover,.map-note-label:focus-visible{text-decoration:underline}

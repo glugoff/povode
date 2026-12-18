@@ -11,20 +11,74 @@ function createTrack(input:TrackInput){
  const track:MapTrack={...input,id,color:input.preset?markPalette[input.preset].tone:automaticTrackColor(id),layer:L.featureGroup().addTo(map),meters:0};
  tracks.push(track);return track;
 }
-function paintTrack(track:MapTrack){
- track.layer.clearLayers();track.meters=0;
- const ends=track.parts.filter(p=>p.length),last=ends[ends.length-1];
- for(const part of ends){
-  if(part.length>=2)L.polyline(part,{color:track.color,weight:4,dashArray:track.manual?'8 6':undefined,interactive:false}).addTo(track.layer);
-  for(let i=0;i<part.length;i++){
-   if(i)track.meters+=map.distance(part[i-1],part[i]);
-   const end=part===last&&i===part.length-1;
-   if((track.manual&&trackEach)||(end&&track.meters>0)){
-    L.circleMarker(part[i],{radius:4,color:'#fff',weight:2,fillColor:track.color,fillOpacity:1,interactive:false})
-     .addTo(track.layer).bindTooltip(trackDistance(track.meters),{permanent:true,interactive:false,direction:'top',offset:[0,-6],className:'track-total'}).openTooltip();
-   }else if(track.manual)L.circleMarker(part[i],{radius:4,color:'#fff',weight:2,fillColor:track.color,fillOpacity:1,interactive:false}).addTo(track.layer);
-  }
+function updateTrackLength(track:MapTrack){
+ const row=byId('track-list').querySelector('[data-track="'+track.id+'"] .track-length');
+ if(row)row.textContent=trackDistance(track.meters);
+}
+function onTrackStroke(track:MapTrack,e:any,hit:any){
+ if(placingRoutePoint||markPlacing||drawingTrack){
+  map.fire('click',{latlng:e.latlng});return;
  }
+ const button=byId('track-list').querySelector<HTMLElement>('[data-track="'+track.id+'"] .track-edit');
+ editTrack(track,button?.getClientRects().length?button:(hit.getElement() as HTMLElement|undefined)??byId('quick-tracks'));
+}
+function paintTrack(track:MapTrack){
+ track.layer.clearLayers();
+ const ends=track.parts.filter(p=>p.length);
+ const rendered:{part:TrackPart;line:any;hit:any;labels:any[]}[]=[];
+ const labelOptions={permanent:true,interactive:false,direction:'top',offset:[0,-6],className:'track-total'};
+ for(const part of ends){
+  const hit=part.length>=2?L.polyline(part,{className:'track-hit',weight:15,opacity:0,bubblingMouseEvents:false}).addTo(track.layer):null;
+  if(hit){
+   hit.on('click',(e:any)=>onTrackStroke(track,e,hit));
+   const el=hit.getElement() as SVGPathElement|null;
+   if(el){
+    el.setAttribute('tabindex','0');el.setAttribute('role','button');el.setAttribute('aria-label','Редактировать трек: '+track.name);
+    el.addEventListener('keydown',event=>{
+     if(event.key!=='Enter'&&event.key!==' ')return;
+     event.preventDefault();event.stopPropagation();
+     editTrack(track,el as unknown as HTMLElement);
+    });
+   }
+  }
+  const line=part.length>=2?L.polyline(part,{color:track.color,weight:4,dashArray:track.manual?'8 6':undefined,interactive:false}).addTo(track.layer):null;
+  const labels:any[]=[];
+  rendered.push({part,line,hit,labels});
+  part.forEach(([lat,lng],i)=>{
+   const end=part===ends[ends.length-1]&&i===part.length-1;
+   const showLabel=(track.manual&&trackEach)||(end&&ends.some(p=>p.length>1));
+   if(track.manual){
+    const dot=document.createElement('span');dot.className='track-node-dot';dot.style.backgroundColor=track.color;
+    const node=L.marker([lat,lng],{draggable:true,autoPan:true,bubblingMouseEvents:false,trackVertex:i,
+     title:'Перетащить точку '+(i+1),alt:'Точка '+(i+1)+' трека '+track.name,
+     icon:L.divIcon({className:'track-node',html:dot,iconSize:[24,24],iconAnchor:[12,12]})}).addTo(track.layer);
+    if(showLabel){node.bindTooltip('0 м',labelOptions).openTooltip();labels[i]=node.getTooltip()}
+    const adjust=()=>{
+     const p=map.wrapLatLng(node.getLatLng());
+     part[i]=[p.lat,p.lng];
+     line?.setLatLngs(part);hit?.setLatLngs(part);recalculate();
+    };
+    node.on('drag',adjust);
+    node.on('dragend',()=>{adjust();node.setLatLng(part[i])});
+    node.on('click',(e:any)=>{if(placingRoutePoint||markPlacing||drawingTrack)map.fire('click',{latlng:e.latlng});else if(hit)onTrackStroke(track,e,hit)});
+   }else if(showLabel){
+    const node=L.circleMarker([lat,lng],{radius:4,color:'#fff',weight:2,fillColor:track.color,fillOpacity:1,interactive:false})
+     .addTo(track.layer).bindTooltip('0 м',labelOptions).openTooltip();
+    labels[i]=node.getTooltip();
+   }
+  });
+ }
+ function recalculate(){
+  let meters=0;
+  for(const {part,labels} of rendered){
+   for(let i=0;i<part.length;i++){
+    if(i)meters+=map.distance(part[i-1],part[i]);
+    labels[i]?.setContent(trackDistance(meters));
+   }
+  }
+  track.meters=meters;updateTrackLength(track);
+ }
+ recalculate();
 }
 function trackStatus(message=''){byId('track-status').textContent=message}
 function syncTracksPanel(){

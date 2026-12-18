@@ -728,7 +728,7 @@ try{
     assert.equal(await run("!marksEnabled && byId('marks-controls').hidden && mapMarks.length===1 && !document.querySelector('.map-note-label')"),true);
     await tap('#quick-marks',mobile);
     assert.equal(await run("markPlacing && markTarget===null && mapMarks.length===1"),true,'entering with existing marks still selects Add without moving them');
-    await run("marksLayer.getLayers()[0].fire('click');true");
+    await run("marksLayer.getLayers()[0].getTooltip().getElement().click();true");
     assert.equal(await run("byId('object-dialog').open && !byId('object-delete').hidden"),true);
     const markTone=()=>run("getComputedStyle(byId('mark-1').querySelector('.track-dot')).backgroundColor");
     const autoTone=await markTone();
@@ -739,7 +739,7 @@ try{
     await tap('#object-dialog .about-close',mobile);
     await until("!byId('object-dialog').open");
     assert.equal(await markTone(),autoTone,'closing without Save does not recolor the mark');
-    await run("marksLayer.getLayers()[0].fire('click');true");
+    await run("marksLayer.getLayers()[0].getTooltip().getElement().click();true");
     await tap('#object-color-toggle',mobile);
     await tap('#object-color-blue',mobile);
     assert.equal(await run("!!objectEditorDraft && objectEditorColor==='blue' && byId('object-palette').hidden"),true);
@@ -750,8 +750,10 @@ try{
     await until("mapMarks[0].label==='Стоянка' && mapMarks[0].color==='blue'");
     assert.equal(await markTone(),'rgb(49, 90, 147)');
     assert.equal(await run("getComputedStyle(markPins.get(mapMarks[0]).getElement().querySelector('.map-note-dot')).backgroundColor"),await markTone(),'the map and panel use the same custom color');
-    await run("const pin=marksLayer.getLayers()[0];pin.setLatLng([55.81,49.13]);pin.fire('dragend');true");
-    assert.equal(await run("mapMarks[0].lat"),55.81);
+    await run("marksLayer.getLayers()[0].fire('click');true");
+    assert.equal(await run("!byId('object-dialog').open"),true,'the marker icon is not the edit control');
+    await run("const pin=marksLayer.getLayers()[0];pin.fire('dragstart');pin.setLatLng([55.81,49.13]);pin.fire('dragend');true");
+    assert.equal(await run("mapMarks[0].lat===55.81 && !markPlacing && markTarget===null"),true,'dragging a marker does not leave it armed for a map click');
     await tap('#mark-add',mobile);
     await run("map.fire('click',{latlng:L.latLng(55.84,49.12)});true");
     await input('object-name','Вторая метка');
@@ -803,7 +805,7 @@ try{
      assert.equal(await run("document.querySelector('.map-note-label').textContent"),'Стоянка');
      assert.equal(await markTone(),'rgb(49, 90, 147)','share restores the chosen color');
     }
-    await run("marksLayer.getLayers()[0].fire('click');true");
+    await run("marksLayer.getLayers()[0].getTooltip().getElement().click();true");
     await tap('#object-delete',mobile);
     await until("mapMarks.length===0 && !byId('object-dialog').open");
     if(mobile && await run("routePanel.dataset.collapsed==='true'"))await tap('#route-details-toggle',mobile);
@@ -840,6 +842,24 @@ try{
     await run("addTrackPoint({lat:55.82,lng:49.12});addTrackPoint({lat:55.83,lng:49.13});true");
     await tap('#track-draw',mobile);
     assert.deepEqual(await run("tracks.map(t=>[t.manual,t.parts[0].length])"),[[true,2],[true,2]],'two manual tracks, with undo on the first');
+    await run("map.setView([55.8,49.1],14,{animate:false});map.panBy([0,105],{animate:false});window.beforeDragLength=tracks[0].meters;true");
+    const [nodeX,nodeY]=await run("(()=>{const n=tracks[0].layer.getLayers().find(l=>l.options?.trackVertex===0),r=n.getElement().getBoundingClientRect();return [Math.round(r.x+r.width/2),Math.round(r.y+r.height/2)]})()");
+    if(mobile){
+     await rpc('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:nodeX,y:nodeY}]});
+     for(const delta of [15,30,45])await rpc('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:nodeX-delta,y:nodeY+delta/3}]});
+     await rpc('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    }else{
+     await rpc('Input.dispatchMouseEvent',{type:'mousePressed',x:nodeX,y:nodeY,button:'left',buttons:1,clickCount:1});
+     for(const delta of [15,30,45])await rpc('Input.dispatchMouseEvent',{type:'mouseMoved',x:nodeX-delta,y:nodeY+delta/3,button:'left',buttons:1});
+     await rpc('Input.dispatchMouseEvent',{type:'mouseReleased',x:nodeX-45,y:nodeY+15,button:'left',buttons:0,clickCount:1});
+    }
+    await until("Math.abs(tracks[0].meters-beforeDragLength)>10");
+    assert.equal(await run("tracks[0].parts[0][1].join(',')==='55.81,49.11' && !byId('object-dialog').open"),true,'only the dragged vertex moves');
+    const beforeTrackClick=await run("tracks[0].parts[0].length");
+    await tap('.track-hit',mobile);
+    assert.equal(await run("byId('object-dialog').open && byId('object-name').value==='Трек 1' && tracks[0].parts[0].length"),beforeTrackClick,'a track stroke opens its settings without adding a point');
+    await tap('#object-dialog .about-close',mobile);
+    await until("!byId('object-dialog').open");
     const gpx='<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Segments</name><trkseg><trkpt lat="55.8" lon="49.1"/><trkpt lat="55.81" lon="49.11"/></trkseg><trkseg><trkpt lat="56.8" lon="50.1"/><trkpt lat="56.81" lon="50.11"/></trkseg></trk></gpx>';
     const kml='<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2"><Document><Placemark><name>Line</name><LineString><coordinates>49.1,55.8,7 49.11,55.81,8</coordinates></LineString></Placemark><Placemark><name>Recorded</name><gx:Track><gx:coord>49.12 55.82 7</gx:coord><gx:coord>49.13 55.83 8</gx:coord></gx:Track></Placemark></Document></kml>';
     const geo=JSON.stringify({type:'FeatureCollection',features:[{type:'Feature',properties:{name:'<b>JSON</b>'},geometry:{type:'MultiLineString',coordinates:[[[49.12,55.82],[49.13,55.83]],[[49.92,55.92],[49.93,55.93]]]}}]});
@@ -880,7 +900,7 @@ try{
     assert.equal(await run("!!objectEditorDraft && objectEditorColor==='blue' && byId('object-name').value==='Пеший трек'"),true);
     await tap('#object-save',mobile);
     await until("!byId('object-dialog').open && tracks[0].name==='Пеший трек'");
-    assert.equal(await run("tracks[0].preset==='blue' && tracks[0].layer.getLayers()[0].options.color==='#315a93'"),true,'the line uses the selected color');
+    assert.equal(await run("tracks[0].preset==='blue' && tracks[0].layer.getLayers().some(l=>l.options?.weight===4 && l.options.color==='#315a93')"),true,'the line uses the selected color');
     assert.equal(await run("document.querySelector('#track-list .track-label').textContent"),'Пеший трек');
     if(process.env.UI_SHARE==='1'){
      await run("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{write:async i=>{window.trackLink=await (await i[0].getType('text/plain')).text()}}});true");
