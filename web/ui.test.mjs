@@ -944,6 +944,19 @@ try{
      await rpc('Page.navigate',{url:marksOnlyLink});
      await until("typeof marksEnabled!=='undefined' && mapMarks.length===1 && !!markPins.get(mapMarks[0])");
      assert.equal(await run("!snapshot && !roadLine && tracks.length===0 && !byId('share').hidden"),true,'mark-only link opens and is shareable again');
+     assert.equal(await run("byId('tracks-clear').hidden && !byId('marks-clear').hidden"),true,'reset buttons only show for populated sections');
+     await run("mapMarks.push({lat:55.82,lng:49.12,label:'Second mark'});renderMapMarks();window.confirm=()=>false;true");
+     await tap('#marks-clear',mobile);
+     assert.equal(await run("mapMarks.length===2 && markPins.size===2"),true,'cancelling bulk reset leaves both marks');
+     await run("window.confirm=()=>true;paintTrack(createTrack({name:'Imported',parts:[[[55.8,49.1],[55.81,49.11]]],manual:false}));paintTrack(createTrack({name:'Drawn',parts:[[[55.81,49.11],[55.82,49.12]]],manual:true}));renderTrackList();true");
+     assert.equal(await run("['clear','road-clear','marks-clear','tracks-clear'].every(id=>{const el=byId(id);return getComputedStyle(el).backgroundColor===(el.matches(':hover:not(:disabled)')?'rgb(228, 243, 239)':'rgb(237, 243, 242)')})"),true,'all four map resets use the same resting and hover colors');
+     await tap('#marks-clear',mobile);
+     assert.equal(await run("mapMarks.length===0 && markPins.size===0 && byId('marks-clear').hidden && tracks.length===2 && !byId('share').hidden"),true,'reset clears marks but preserves tracks');
+     await tap('#quick-tracks',mobile);
+     await run("addTrackPoint({lat:55.83,lng:49.13});window.removedTrackLayers=tracks.map(t=>t.layer);true");
+     await tap('#tracks-clear',mobile);
+     assert.equal(await run("tracks.length===0 && !drawingTrack && !trackDrawingArmed && removedTrackLayers.every(layer=>!map.hasLayer(layer)) && byId('tracks-clear').hidden && byId('share').hidden"),true,'reset clears imported, drawn and in-progress tracks with no active drawing');
+     assert.equal(await run("location.href"),marksOnlyLink,'bulk reset does not replace the original shared URL');
     }
    }
    console.log(width+'x'+height+': info, close/focus, zoom, favicon, route, trip estimates and reset OK');

@@ -90,6 +90,9 @@ function syncTracksPanel(){
  draw.setAttribute('aria-pressed',String(trackDrawingArmed));
  draw.disabled=!drawingTrack&&tracks.length>=TRACK_COUNT_LIMIT;
  load.disabled=importingTracks||tracks.length>=TRACK_COUNT_LIMIT;
+ const reset=byId('tracks-clear') as HTMLButtonElement;
+ reset.hidden=tracks.length===0;
+ reset.disabled=importingTracks;
  draw.hidden=load.hidden=!active;
  byId('track-status').hidden=!active;
  byId('track-undo').hidden=!active||!drawingTrack?.parts[0]?.length;
@@ -213,6 +216,13 @@ function bindTracks(){
  };
  (byId('track-intermediate') as HTMLInputElement).onchange=event=>{
   setTrackEach((event.currentTarget as HTMLInputElement).checked);updateTrip();
+ };
+ byId('tracks-clear').onclick=()=>{
+  if(importingTracks||!tracks.length||!window.confirm('Удалить все треки с этой карты?'))return;
+  drawingTrack=null;trackDrawingArmed=false;trackId=0;
+  for(const track of tracks)map.removeLayer(track.layer);
+  tracks=[];trackStatus();renderTrackList();
+  byId(mapMode==='tracks'?'track-draw':'quick-tracks').focus({preventScroll:true});
  };
  byId('track-draw').onclick=startTrack;
  byId('track-load').onclick=()=>file.click();

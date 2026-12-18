@@ -62,6 +62,7 @@ function renderMapMarks(){
  marksLayer.clearLayers();markPins.clear();
  const list=byId('mark-stops');list.replaceChildren();
  (byId('mark-add') as HTMLButtonElement).disabled=mapMarks.length>=MARK_LIMIT;
+ byId('marks-clear').hidden=!marksEnabled||mapMarks.length===0;
  if(!marksEnabled){updateShareButton();return}
  mapMarks.forEach((mark,i)=>{
   const number=String(i+1), color=markColor(i,mark.color);
@@ -147,5 +148,10 @@ function removeMapMark(mark:MapMark){
 function bindMarksControls(){
  marksLayer=L.layerGroup().addTo(map);
  const add=byId('mark-add');
+ byId('marks-clear').onclick=()=>{
+  if(!marksEnabled||!mapMarks.length||!window.confirm('Удалить все метки с этой карты?'))return;
+  mapMarks=[];cancelMarkPlacement();renderMapMarks();paintPointSelection();
+  markEditorFallback().focus({preventScroll:true});
+ };
  add.onclick=()=>{if(!deselectIfPressed(add)&&mapMarks.length<MARK_LIMIT)setMarkPlacement(true)};
 }

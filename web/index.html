@@ -46,7 +46,7 @@
       <div id="extra-points"></div>
       <button type="button" id="remove-point" class="remove-route-point" aria-label="Удалить последнюю точку маршрута по воде" title="Удалить последнюю точку маршрута по воде" hidden><span class="letter"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h8"/></svg></span></button>
       <button type="button" id="add-point" class="route-key add-route-point" aria-label="Добавить точку маршрута" title="Добавить точку маршрута"><span class="letter"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h8M8 4v8"/></svg></span></button>
-      <button type="button" id="clear" title="Очистить маршрут" hidden>Сброс</button>
+      <button type="button" id="clear" class="map-reset" title="Очистить водный маршрут" aria-label="Сброс водного маршрута" hidden>Сброс</button>
     </div>
     <div id="result" role="status" hidden><div class="distance-pair"><strong id="distance"></strong><span id="distance-double" class="trip-extra" hidden></span></div></div>
 
@@ -67,7 +67,7 @@
         <div id="road-extra"></div>
         <button type="button" id="road-remove" class="remove-route-point" aria-label="Удалить последнюю точку дорожного маршрута" title="Удалить последнюю точку дорожного маршрута" hidden><span class="letter"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h8"/></svg></span></button>
         <button id="road-add" type="button" class="route-key add-route-point" aria-label="Добавить точку на дороге" title="Добавить точку на дороге"><span class="letter"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h8M8 4v8"/></svg></span></button>
-        <button id="road-clear" type="button" hidden>Сброс</button>
+        <button id="road-clear" class="map-reset" type="button" aria-label="Сброс автомобильного маршрута" hidden>Сброс</button>
       </div>
       <div id="road-result"><div class="distance-pair" role="status"><strong id="road-distance" hidden></strong><span id="road-distance-double" class="trip-extra" hidden></span></div></div>
       <div id="road-trip-summary" hidden>
@@ -87,7 +87,10 @@
       <p id="fuel-total-note" hidden></p>
     </section>
     <section id="marks-controls" class="marks-controls" aria-labelledby="marks-heading" hidden>
-      <h2 class="route-heading" id="marks-heading">Метки</h2>
+      <div class="object-section-title">
+        <h2 class="route-heading" id="marks-heading">Метки</h2>
+        <button id="marks-clear" class="map-reset" type="button" aria-label="Удалить все метки" hidden>Сброс</button>
+      </div>
       <div class="track-actions">
         <button id="mark-add" type="button" class="mark-choice" aria-pressed="false">Добавить</button>
       </div>
@@ -95,7 +98,10 @@
       <ul id="mark-stops" class="map-object-list"></ul>
     </section>
     <section id="tracks-panel" aria-labelledby="tracks-heading" hidden>
-      <h2 class="route-heading" id="tracks-heading">Треки</h2>
+      <div class="object-section-title">
+        <h2 class="route-heading" id="tracks-heading">Треки</h2>
+        <button id="tracks-clear" class="map-reset" type="button" aria-label="Удалить все треки" hidden>Сброс</button>
+      </div>
       <div class="track-actions">
         <button id="track-draw" type="button" aria-pressed="false">Рисовать</button>
         <button id="track-undo" type="button" title="Убрать последнюю точку" aria-label="Убрать последнюю точку" hidden>↶</button>
@@ -136,7 +142,7 @@
     <h2>Треки</h2>
     <p>Готовые треки, метки и маршруты остаются на виду при смене режима. Незаконченные точки маршрута при уходе из его режима убираются. Открой «Треки» внизу слева и сразу ставь точки на карте. Нажми «Готово», чтобы закончить. Переключатель «Расстояния по точкам» показывает длину от начала рисованного трека у промежуточных точек. «Загрузить» открывает GPX, KML и GeoJSON прямо в браузере. Треков может быть несколько. Нажми на линию на карте или карандаш в списке, чтобы изменить название и цвет. Узлы рисованного трека можно перетаскивать; длина меняется сразу. Нажми название в списке, чтобы найти трек на карте, или «×», чтобы удалить. При «Поделиться» треки сохраняются в ссылке вместе с маршрутом или отдельно. Сами файлы на сервер не отправляются.</p>
     <h2>Метки</h2>
-    <p>Нажми «Метки» внизу слева и выбери место на карте. Для следующей метки нажми «Добавить». У каждой метки в списке есть карандаш для названия и цвета и «×» для удаления. Чтобы перенести метку, выбери её название и нажми новое место на карте. На карте перетащи цветной значок, чтобы передвинуть метку. Тап по подписи открывает редактор.</p>
+    <p>Нажми «Метки» внизу слева и выбери место на карте. Для следующей метки нажми «Добавить». У каждой метки в списке есть карандаш для названия и цвета и «×» для удаления. Чтобы перенести метку, выбери её название и нажми новое место на карте. На карте перетащи цветной значок, чтобы передвинуть метку. Тап по подписи открывает редактор. «Сброс» удаляет все объекты своего раздела с текущей карты. Ранее созданные ссылки не меняются.</p>
     <h2>Как поделиться</h2>
     <p>Нажми «Поделиться картой» справа от кнопок режимов. Ссылка скопируется в буфер обмена. По ней любой сможет открыть все готовые маршруты, расчёты, треки и включённые метки. Сам по себе расчёт не сохраняется.</p>
     <h2>Где работает</h2>
