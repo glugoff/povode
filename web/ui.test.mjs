@@ -268,14 +268,14 @@ try{
    const countBeforeTripSettings=routeGets;
    const baseDistance=await run("byId('distance').textContent");
    const number=new Intl.NumberFormat('ru',{maximumFractionDigits:0});
-   const expectedDistance2=meters*2>=1000?number.format(meters*2/1000)+' км':meters*2+' м';
+   const expectedDistance2=meters*2>=1000?new Intl.NumberFormat('ru',{maximumFractionDigits:1}).format(meters*2/1000)+' км':meters*2+' м';
    const expectedFuel2=fuel*2>0&&fuel*2<.5?'< 1 л':number.format(fuel*2)+' л';
    const m2=Math.round(minutes*2), h2=Math.floor(m2/60), r2=m2%60;
    const expectedTime2=minutes*2>0&&m2===0?'< 1 мин':h2?number.format(h2)+' ч'+(r2?' '+r2+' мин':''):m2+' мин';
    const doubles=()=>run("['distance-double','trip-fuel-double','trip-time-double'].map(id=>byId(id).hidden?null:byId(id).textContent)");
    const expectedDoubles=[expectedDistance2,expectedFuel2,expectedTime2];
-   if(!process.env.UI_URL)assert.deepEqual([baseDistance,expectedDistance2,expectedFuel,expectedFuel2],['3 км','5 км','< 1 л','1 л'],'round trips are calculated before rounding');
-   assert.deepEqual(await run("[tripDistance(1499.6),tripDistance(1500),tripRubles(.1),tripRubles(1.5),tripDuration(.7)]"),['1 км','2 км','< 1 ₽','2 ₽','1 мин'],'distance and estimates round only for display');
+   if(!process.env.UI_URL)assert.deepEqual([baseDistance,expectedDistance2,expectedFuel,expectedFuel2],['2,6 км','5,3 км','< 1 л','1 л'],'round trips are calculated before rounding');
+   assert.deepEqual(await run("[tripDistance(1449.6),tripDistance(1450),tripRubles(.1),tripRubles(1.5),tripDuration(.7)]"),['1,4 км','1,5 км','< 1 ₽','2 ₽','1 мин'],'distance and estimates round only for display');
    await tap('#trip-settings',mobile);
    await tap('#trip-double',mobile);
    assert.deepEqual(await doubles(),[null,null,null],'doubling is not applied until OK');
@@ -392,7 +392,7 @@ try{
     await mapTap(140,170); await until('tracks[0].parts[0].length===3');
     const ruler=await run("tracks[0].parts[0].map(p=>p.join(',')).join(';')");
     const rulerLabel=await run("document.querySelector('.track-total').textContent");
-    assert.match(rulerLabel,/^[0-9][0-9\s]* (?:км|м)$/u);
+    assert.match(rulerLabel,/^[0-9][0-9\s]*(?:,[0-9])? (?:км|м)$/u);
     assert.equal(await run("document.querySelectorAll('.track-total').length"),1);
     await tap('#trip-settings',mobile);
     assert.equal(await run("!tripDialog.querySelector('#track-each') && !tripDialog.querySelector('#marks-enabled')"),true,'track and marker settings no longer live in the trip dialog');
@@ -401,7 +401,7 @@ try{
     await tap('#track-intermediate',mobile);
     assert.equal(await run("trackEach && byId('track-intermediate').checked"),true,'panel toggle applies immediately');
     const labels=await run("[...document.querySelectorAll('.track-total')].map(e=>e.textContent)");
-    const expected=await run("(()=>{let sum=0;return tracks[0].parts[0].map((p,i)=>{if(i)sum+=map.distance(tracks[0].parts[0][i-1],p);return sum<1000?Math.round(sum)+' м':Math.round(sum/1000)+' км'})})()");
+    const expected=await run("(()=>{let sum=0;return tracks[0].parts[0].map((p,i)=>{if(i)sum+=map.distance(tracks[0].parts[0][i-1],p);return sum<1000?Math.round(sum)+' м':new Intl.NumberFormat('ru',{maximumFractionDigits:1}).format(sum/1000)+' км'})})()");
     assert.deepEqual(labels,expected.slice(1));
     assert.equal(labels[1],rulerLabel);
     await tap('#track-intermediate',mobile);
@@ -506,7 +506,7 @@ try{
     const waterTrip=await run("JSON.stringify([appliedTrip,appliedDouble])");
     assert.equal(await run("byId('road-trip-summary').hidden"),true);
     await tap('#road-trip-round',mobile);
-    assert.equal(await run("appliedRoadDouble && roadDoubleInput.checked && byId('road-distance-double').textContent==='3 км' && byId('road-trip-round').getAttribute('aria-pressed')==='true'"),true);
+    assert.equal(await run("appliedRoadDouble && roadDoubleInput.checked && byId('road-distance-double').textContent==='3,4 км' && byId('road-trip-round').getAttribute('aria-pressed')==='true'"),true);
     assert.equal(await run("JSON.stringify([appliedTrip,appliedDouble])"),waterTrip);
     await tap('#trip-settings',mobile);
     assert.equal(await run("roadDoubleInput.checked"),true,'quick road toggle syncs to its checkbox');
@@ -527,7 +527,7 @@ try{
     await tap('#road-double',mobile);
     await tap('#trip-ok',mobile);
     const roadValues=()=>run("['road-trip-fuel-value','road-trip-time-value','road-distance-double','road-trip-fuel-double','road-trip-time-double'].map(id=>byId(id).textContent)");
-    assert.deepEqual(await roadValues(),['< 1 л','2 мин','3 км','< 1 л','3 мин']);
+    assert.deepEqual(await roadValues(),['< 1 л','2 мин','3,4 км','< 1 л','3 мин']);
     assert.equal(await run("byId('road-trip-cost-value').textContent"),'11 ₽');
     assert.equal(await run("byId('road-trip-cost-double').textContent"),'22 ₽');
     assert.equal(await run("byId('fuel-total-value').textContent"),'22 ₽');
@@ -537,7 +537,7 @@ try{
     assert.equal(await run("window.roadCalls"),1,'changing road estimates does not recalculate the route');
     if(mobile){
      assert.equal(await run("!routeDetails.getClientRects().length && !byId('overview-road').hidden && !byId('overview-water').hidden"),true);
-     assert.equal(await run("byId('overview-road').textContent"),'По дорогам · 3 км туда-обратно');
+     assert.equal(await run("byId('overview-road').textContent"),'По дорогам · 3,4 км туда-обратно');
      const compactHeight=await run('routePanel.clientHeight');
      await tap('#route-details-toggle',mobile);
      assert.equal(await run("routeDetailsToggle.getAttribute('aria-expanded')==='true' && getComputedStyle(routeDetails).overflowY==='auto' && routePanel.clientHeight<=innerHeight*.48 && routePanel.getBoundingClientRect().right<byId('locate').getBoundingClientRect().left"),true);
@@ -556,7 +556,7 @@ try{
     const start='rgb(255, 242, 214)', via='rgb(255, 223, 175)', end='rgb(248, 204, 173)';
     assert.deepEqual(await roadColors(),[[start,start],[via,via],[end,null]]);
     await run("window.fetch=(url,options)=>{if(url!=='/api/road')return roadNativeFetch(url,options);window.roadCalls++;window.roadBody=JSON.parse(options.body);const vertices=roadBody.points.map(p=>[p.lat,p.lng]);return Promise.resolve(new Response(JSON.stringify({route:vertices,distanceM:3200,points:vertices})))};map.fire('click',{latlng:L.latLng(55.82,49.12)});true");
-    await until("!byId('road-distance').hidden && byId('road-distance').textContent==='3 км' && roadMeters===3200");
+    await until("!byId('road-distance').hidden && byId('road-distance').textContent==='3,2 км' && roadMeters===3200");
     assert.deepEqual(await run("window.roadBody"),{points:[{lat:55.8,lng:49.1},{lat:55.81,lng:49.11},{lat:55.82,lng:49.12}]});
     assert.deepEqual(await roadColors(),[[start,start],[via,via],[end,end]]);
     assert.equal(await run("window.roadCalls"),2,'one API call per complete road route');

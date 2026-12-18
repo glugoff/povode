@@ -397,6 +397,7 @@ const tripDraftSections=[
 ] as const;
 const allTripFields=[...Object.values(tripFields),...Object.values(roadTripFields)];
 const tripNumber=new Intl.NumberFormat('ru',{maximumFractionDigits:0});
+const distanceKmNumber=new Intl.NumberFormat('ru',{maximumFractionDigits:1});
 function positiveDecimal(raw:string){
  const value=raw.trim().replace(',','.');
  if(value.length>12||!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value))return null;
@@ -447,7 +448,7 @@ function resetTripDraft(){
  reviewTripDraft();
 }
 function tripDistance(meters:number){
- return meters>=1000?tripNumber.format(meters/1000)+' км':tripNumber.format(meters)+' м';
+ return meters>=1000?distanceKmNumber.format(meters/1000)+' км':tripNumber.format(meters)+' м';
 }
 function tripAmount(value:number,unit:string){
  return (value>0&&value<0.5?'< 1':tripNumber.format(value))+' '+unit;
