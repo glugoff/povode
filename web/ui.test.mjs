@@ -96,6 +96,12 @@ try{
     for(const type of ['mousePressed','mouseReleased'])await rpc('Input.dispatchMouseEvent',{type,x,y,button:'left',clickCount:1});
    }
   };
+  const resetRoute=async(selector,mobile)=>{
+   await tap(selector,mobile);
+   await until("byId('map-reset-dialog').open");
+   await tap('#map-reset-confirm',mobile);
+   await until("!mapResetPending");
+  };
   const until=async expression=>{
    for(let i=0;i<75;i++){if(await run(expression))return;await wait(100)}
    assert.fail('Condition not reached: '+expression);
@@ -589,7 +595,7 @@ try{
      const params=await optionsFor(mixed);
      assert.equal(params.get('roadVia'),'55.8,49.1;55.81,49.11;55.82,49.12');
      for(const [key,value] of Object.entries({fuel:'12',fuelPrice:'55',double:'1',roads:'1',roadFuel:'10',roadFuelPrice:'65',roadSpeed:'60',roadDouble:'1',trackEach:'1'}))assert.equal(params.get(key),value,key);
-     await tap('#clear',mobile);
+     await resetRoute('#clear',mobile);
      assert.equal(await run("!snapshot && !byId('share').hidden"),true);
      const roadOnly=await copyRoute('#share');
      assert.match(roadOnly,shortPattern);
@@ -633,6 +639,11 @@ try{
     await tap('#quick-tracks',mobile);
     assert.equal(await run("roadKeys.length===3 && !!roadLine && !roadPoints.e && !byId('road-panel').hidden"),true,'switching removes unfinished road extensions but preserves the route');
     await tap('#road-clear',mobile);
+    assert.equal(await run("byId('map-reset-dialog').open && byId('map-reset-title').textContent==='Сбросить маршрут по дорогам?' && !!roadLine && !!snapshot && document.activeElement===byId('map-reset-cancel')"),true,'opening road confirmation leaves both routes alone');
+    await tap('#map-reset-cancel',mobile);
+    await until("!mapResetPending");
+    assert.equal(await run("!!roadLine && !!snapshot && document.activeElement===byId('road-clear')"),true,'cancel leaves road route and returns focus');
+    await resetRoute('#road-clear',mobile);
     assert.equal(await run("byId('road-b').getClientRects().length"),0,'road reset hides B again');
     assert.equal(await run("!roadPoints.a && !roadPoints.b && !roadPoints.c && roadKeys.length===2 && !roadLine && byId('road-distance').hidden && !!snapshot"),true);
     await tap('#trip-settings',mobile);
@@ -644,6 +655,11 @@ try{
     await run("if(window.roadNativeFetch)window.fetch=window.roadNativeFetch;true");
    }
    await tap('#clear',mobile);
+   assert.equal(await run("byId('map-reset-dialog').open && byId('map-reset-title').textContent==='Сбросить маршрут по воде?' && !!snapshot && document.activeElement===byId('map-reset-cancel')"),true,'water reset needs confirmation');
+   for(const type of ['keyDown','keyUp'])await rpc('Input.dispatchKeyEvent',{type,key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+   await until("!mapResetPending");
+   assert.equal(await run("!!snapshot && !!line && document.activeElement===byId('clear')"),true,'Escape preserves the water route');
+   await resetRoute('#clear',mobile);
    assert.equal(await run("!points.a && !points.b && result.hidden && document.querySelector('#share').hidden && document.querySelector('#clear').hidden && location.hash==='' "),true);
    assert.ok(await panelWidth()<=idleWidth+18,'panel shrinks again after Reset');
    if(!process.env.UI_URL){
@@ -720,7 +736,7 @@ try{
     }
     assert.equal(await run("byId('remove-point').hidden"),true);
     await run("window.fetch=window.baseFetch;focusMapMode('tracks');true");
-    await tap('#clear',mobile);
+    await resetRoute('#clear',mobile);
     assert.deepEqual(await run("keys"),['a','b']);
     assert.equal(await run("mapMode==='water' && !drawingTrack"),true);
    }
@@ -992,7 +1008,7 @@ try{
     assert.equal(await run("keys.length===4 && points.c===null && !!points.d && !!snapshot"),true,'unfinished extra stops keep the calculated route visible');
     await tap('#quick-tracks',mobile);
     assert.equal(await run("keys.length===2 && !!snapshot && !!line && !byId('water-panel').hidden"),true,'an unfinished extra stop is discarded without clearing the finished route');
-    await tap('#clear',mobile);
+    await resetRoute('#clear',mobile);
     await tap('#quick-tracks',mobile);
     await tap('#track-list .track-delete',mobile);
     assert.equal(await run("tracks.length===5 && tracks[0].name==='Трек 2'"),true,'a single track can be removed without clearing the others');

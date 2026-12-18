@@ -162,5 +162,6 @@ function bindRoadControls(){
  byId('road-remove').onclick=()=>{focusMapMode('road');removeRoadStop()};
  byId('road-a').onclick=()=>selectRoadPoint('a');
  byId('road-b').onclick=()=>selectRoadPoint('b');
- byId('road-clear').onclick=()=>{focusMapMode('road');clearRoad();pickRoad('a');byId('road-a').focus({preventScroll:true})};
+ const reset=byId('road-clear');
+ reset.onclick=()=>confirmMapReset('Сбросить маршрут по дорогам?',reset,()=>{focusMapMode('road');clearRoad();pickRoad('a');return byId('road-a')},true);
 }

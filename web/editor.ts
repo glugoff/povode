@@ -73,11 +73,12 @@ function bindObjectEditor(){
 }
 
 let mapResetPending=false;
-function confirmMapReset(title:string,trigger:HTMLElement,reset:()=>HTMLElement|void){
+function confirmMapReset(title:string,trigger:HTMLElement,reset:()=>HTMLElement|void,route=false){
  const dialog=byId('map-reset-dialog') as HTMLDialogElement;
  if(dialog.open||mapResetPending)return;
  mapResetPending=true;
  byId('map-reset-title').textContent=title;
+ byId('map-reset-description').textContent=(route?'Точки маршрута исчезнут с текущей карты.':'Объекты исчезнут с текущей карты.')+' Ранее созданные ссылки не изменятся.';
  dialog.returnValue='';
  dialog.addEventListener('close',()=>{
   mapResetPending=false;
