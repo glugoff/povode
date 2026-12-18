@@ -154,11 +154,13 @@ try{
    await tap('#trip-settings',mobile);
    await until("tripDialog.open && tripButton.getAttribute('aria-expanded')==='true'");
    assert.equal(await run("(()=>{const r=tripDialog.getBoundingClientRect();return r.x>=0&&r.y>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()"),true);
-   assert.equal(await run("byId('road-options').hidden && !byId('road-fuel-rate').getClientRects().length"),true);
-   await tap('#road-enabled',mobile);
+   assert.equal(await run("byId('water-options').hidden && byId('road-options').hidden && !fuelRate.getClientRects().length && !byId('road-fuel-rate').getClientRects().length"),true,'both sections start unchecked and collapsed');
+   await tap('#water-calc-enabled',mobile);
+   assert.equal(await run("!byId('water-options').hidden && byId('road-options').hidden"),true,'the two sections expand independently');
+   await tap('#road-calc-enabled',mobile);
    assert.equal(await run("!byId('road-options').hidden && !!byId('road-fuel-rate').getClientRects().length"),true);
    assert.equal(await run("(()=>{const body=byId('trip-scroll'), footer=byId('trip-apply'), header=byId('trip-title'), box=tripDialog.getBoundingClientRect(), h=header.getBoundingClientRect().top, f=footer.getBoundingClientRect().top;body.scrollTop=body.scrollHeight;const scrolled=body.scrollHeight<=body.clientHeight||body.scrollTop>0;const same=h===header.getBoundingClientRect().top&&f===footer.getBoundingClientRect().top;body.scrollTop=0;return scrolled&&same&&getComputedStyle(tripDialog).overflowY==='hidden'&&body.getBoundingClientRect().right<box.right&&footer.getBoundingClientRect().bottom<=box.bottom})()"),true,'scrollbar stays inset, title and actions stay visible');
-   await tap('#road-enabled',mobile);
+   await tap('#road-calc-enabled',mobile);
    assert.equal(await run("fuelRate.disabled && fuelRate.placeholder==='Например, 30' && fuelRate.value==='' && speed.disabled && byId('trip-summary').hidden"),true);
    assert.equal(await run("!tripDialog.textContent.includes('Для расчёта точки отправляются') && !!document.querySelector('.road-credit a')"),true);
    assert.equal(await run("(()=>{const group=tripDialog.querySelector('.trip-water'),field=fuelRate.closest('label'),r=group.getBoundingClientRect(),box=fuelRate.getBoundingClientRect();return getComputedStyle(group).borderRadius==='11px' && getComputedStyle(field).gridTemplateColumns.split(' ').length===2 && box.left>=r.left && box.right<=r.right})()"),true,'rounded groups and fields fit at this viewport');
@@ -175,6 +177,8 @@ try{
    await tap('#trip-dialog .about-close',mobile);
    await until("!tripDialog.open && tripButton.getAttribute('aria-expanded')==='false' && document.activeElement===tripButton");
    await tap('#trip-settings',mobile);
+   assert.equal(await run("byId('water-options').hidden && !waterCalcInput.checked"),true,'closing does not apply the master switch');
+   await tap('#water-calc-enabled',mobile);
    await tap('#trip-fuel-on',mobile);
    assert.equal(await run("tripButton.dataset.active==='false' && !fuelRate.disabled && byId('trip-summary').hidden"),true);
    assert.equal(await run("fuelRate.value==='30' && byId('trip-fuel-price').value==='65'"),true,'checking fuel fills rate and price');
@@ -307,6 +311,7 @@ try{
     const legacy=await copy();
     assert.match(legacy,/#r=[A-Za-z0-9_-]{16}$/);
     await tap('#trip-settings',mobile);
+    await tap('#water-calc-enabled',mobile);
     await tap('#trip-fuel-on',mobile);
     assert.equal(await run("byId('trip-fuel-price').value"),'65');
     await input('trip-fuel-price','');
@@ -360,17 +365,17 @@ try{
     assert.match(rulerLabel,/^[0-9][0-9\s,]* (?:км|м)$/u);
     assert.equal(await run("document.querySelectorAll('.track-total').length"),1);
     await tap('#trip-settings',mobile);
-    await tap('#track-each',mobile);
+    assert.equal(await run("!tripDialog.querySelector('#track-each') && !tripDialog.querySelector('#marks-enabled')"),true,'track and marker settings no longer live in the trip dialog');
     await tap('#trip-dialog .about-close',mobile);
     assert.equal(await run("document.querySelectorAll('.track-total').length"),1,'closing without OK discards the draft');
     await tap('#track-intermediate',mobile);
-    assert.equal(await run("trackEach && byId('track-each').checked"),true,'panel toggle updates trip settings immediately');
+    assert.equal(await run("trackEach && byId('track-intermediate').checked"),true,'panel toggle applies immediately');
     const labels=await run("[...document.querySelectorAll('.track-total')].map(e=>e.textContent)");
     const expected=await run("(()=>{let sum=0;return tracks[0].parts[0].map((p,i)=>{if(i)sum+=map.distance(tracks[0].parts[0][i-1],p);return sum<1000?trackNumber.format(Math.round(sum))+' м':trackNumber.format(sum/1000)+' км'})})()");
     assert.deepEqual(labels,expected.slice(1));
     assert.equal(labels[1],rulerLabel);
     await tap('#track-intermediate',mobile);
-    assert.equal(await run("!trackEach && !byId('track-each').checked && document.querySelectorAll('.track-total').length===1"),true,'only the endpoint remains when intermediate distances are off');
+    assert.equal(await run("!trackEach && !byId('track-intermediate').checked && document.querySelectorAll('.track-total').length===1"),true,'only the endpoint remains when intermediate distances are off');
     await tap('#track-intermediate',mobile);
     assert.equal(await run("JSON.stringify([snapshot.route,snapshot.a,snapshot.b,snapshot.distanceM])"),shape);
     assert.equal(routeGets,beforeRuler,'ruler taps do not recalculate water routing');
@@ -406,13 +411,13 @@ try{
     await until("!document.querySelector('#link-dialog').open");
     await tap('#trip-settings',mobile);
     await tap('#trip-reset-draft',mobile);
-    assert.equal(await run("!fuelOn.checked && !timeOn.checked && !tripDouble.checked && !trackEachInput.checked && !fuelRate.value && !speed.value"),true);
+    assert.equal(await run("!fuelOn.checked && !timeOn.checked && !tripDouble.checked && !waterCalcInput.checked && !roadCalcInput.checked && !fuelRate.value && !speed.value"),true);
     await tap('#trip-dialog .about-close',mobile);
     assert.equal(await run("trackEach && appliedDouble && appliedTrip.fuel.enabled && appliedTrip.speed.enabled"),true,'reset draft is discarded without OK');
     await tap('#trip-settings',mobile);
     await tap('#trip-reset-draft',mobile);
     await tap('#trip-ok',mobile);
-    assert.equal(await run("!trackEach && !appliedDouble && !appliedTrip.fuel.enabled && !appliedTrip.speed.enabled && !!snapshot && tracks[0].parts[0].length===3 && document.querySelectorAll('.track-total').length===1"),true,'reset preserves both geometries and restores default options');
+    assert.equal(await run("trackEach && !appliedDouble && !appliedTrip.fuel.enabled && !appliedTrip.speed.enabled && !!snapshot && tracks[0].parts[0].length===3 && document.querySelectorAll('.track-total').length===2"),true,'reset preserves tracks, track labels and the route while clearing estimates');
     assert.equal(await run("!drawingTrack && tracks[0].parts[0].length===3"),true,'opening shared ruler geometry does not turn on measurement');
     if(await run("mapMode!=='tracks'"))await tap('#quick-tracks',mobile);
     await tap('#track-list .track-delete',mobile);
@@ -434,14 +439,20 @@ try{
     assert.equal(await run("!roadEnabled && byId('road-panel').hidden"),true,'roads default off');
     const water=await run("JSON.stringify(snapshot)");
     await tap('#trip-settings',mobile);
-    assert.deepEqual(await run("[...tripDialog.querySelectorAll('legend')].map(e=>e.textContent)"),['По воде','По дорогам','Метки','Треки']);
+    assert.deepEqual(await run("[...tripDialog.querySelectorAll('legend')].map(e=>e.textContent)"),['По воде','По дорогам']);
     assert.equal(await run("[...tripDialog.querySelectorAll('.trip-group')].every(g=>{const h=g.querySelector('legend'),t=g.querySelector('.trip-toggle'),a=getComputedStyle(h),b=getComputedStyle(t),r=h.getBoundingClientRect(),s=t.getBoundingClientRect();return parseFloat(a.fontSize)>parseFloat(b.fontSize)&&Number(a.fontWeight)>Number(b.fontWeight)&&s.left>r.left&&s.height>=44})"),true,'section headings are larger and options are indented with full touch targets');
-    await tap('#road-enabled',mobile);
-    await tap('#trip-dialog .about-close',mobile);
-    assert.equal(await run("!roadEnabled && byId('road-panel').hidden"),true,'close does not enable roads');
-    await tap('#trip-settings',mobile);
-    await tap('#road-enabled',mobile);
+    await tap('#road-calc-enabled',mobile);
+    await tap('#road-fuel-on',mobile);
     await tap('#trip-ok',mobile);
+    await until("!tripDialog.open");
+    assert.equal(await run("!roadEnabled && byId('road-panel').hidden && roadCalcEnabled && appliedRoadTrip.fuel.enabled"),true,'road estimates can be configured independently of the map tool');
+    assert.equal(await run("tripLinkParams().get('roadFuel')"),'10','preconfigured road estimates can be shared before a road route exists');
+    await tap('#trip-settings',mobile);
+    await tap('#road-calc-enabled',mobile);
+    await tap('#trip-ok',mobile);
+    await until("!tripDialog.open");
+    assert.equal(await run("!roadCalcEnabled && !tripLinkParams().has('roadFuel')"),true,'turning off a section removes its estimates from sharing');
+    await tap('#quick-road',mobile);
     assert.equal(await run("roadEnabled && !byId('road-panel').hidden && roadActive==='a'"),true);
     const selected=()=>run("[...document.querySelectorAll('.route-key[aria-pressed=true]')].map(e=>e.id)");
     assert.deepEqual(await selected(),['road-a']);
@@ -523,6 +534,8 @@ try{
 
     if(process.env.UI_SHARE==='1'){
      await tap('#trip-settings',mobile);
+     if(!await run('waterCalcInput.checked'))await tap('#water-calc-enabled',mobile);
+     if(!await run('roadCalcInput.checked'))await tap('#road-calc-enabled',mobile);
      await tap('#trip-fuel-rate',mobile);
      await input('trip-fuel-rate','12');
      await input('trip-fuel-price','55');
@@ -530,11 +543,11 @@ try{
      await tap('#road-fuel-rate',mobile);
      await tap('#road-speed',mobile);
      await tap('#road-double',mobile);
-     await tap('#track-each',mobile);
      await tap('#trip-ok',mobile);
      await tap('#quick-tracks',mobile);
      await tap('#track-draw',mobile);
      await run("addTrackPoint({lat:55.8,lng:49.1});addTrackPoint({lat:55.81,lng:49.11});true");
+     if(!await run('trackEach'))await tap('#track-intermediate',mobile);
      const copyRoute=async sel=>{
       await run("window.combinedLink='';Object.defineProperty(navigator,'clipboard',{configurable:true,value:{write:async i=>{window.combinedLink=await (await i[0].getType('text/plain')).text()}}});true");
       await tap(sel,mobile);
@@ -593,9 +606,11 @@ try{
     assert.equal(await run("byId('road-b').getClientRects().length"),0,'road reset hides B again');
     assert.equal(await run("!roadPoints.a && !roadPoints.b && !roadPoints.c && roadKeys.length===2 && !roadLine && byId('road-distance').hidden && !!snapshot"),true);
     await tap('#trip-settings',mobile);
-    await tap('#road-enabled',mobile);
+    if(await run('roadCalcInput.checked'))await tap('#road-calc-enabled',mobile);
     await tap('#trip-ok',mobile);
-    assert.equal(await run("!roadEnabled && byId('road-panel').hidden && !!snapshot"),true);
+    await until("!tripDialog.open");
+    assert.equal(await run("roadEnabled && !roadCalcEnabled && !!snapshot"),true,'disabling the road calculations does not disable a map tool');
+    await run("setRoadEnabled(false);true");
     await run("if(window.roadNativeFetch)window.fetch=window.roadNativeFetch;true");
    }
    await tap('#clear',mobile);
@@ -697,11 +712,11 @@ try{
      assert.equal(chip,'rgba(0, 0, 0, 0)','no colored point chip behind an action icon');
     }
     await tap('#quick-road',mobile);
-    assert.equal(await run("roadEnabled && roadEnabledInput.checked && !byId('road-panel').hidden && byId('quick-road').getAttribute('aria-pressed')==='true'"),true);
+    assert.equal(await run("roadEnabled && !byId('road-panel').hidden && byId('quick-road').getAttribute('aria-pressed')==='true'"),true);
     await tap('#quick-road',mobile);
     assert.equal(await run("roadEnabled && mapMode===null && byId('road-panel').hidden"),true);
     await tap('#quick-marks',mobile);
-    assert.equal(await run("marksEnabled && marksEnabledInput.checked && !byId('marks-controls').hidden && byId('quick-marks').getAttribute('aria-pressed')==='true'"),true);
+    assert.equal(await run("marksEnabled && !byId('marks-controls').hidden && byId('quick-marks').getAttribute('aria-pressed')==='true'"),true);
     const markControls=()=>run("[...byId('marks-controls').querySelectorAll('.mark-choice')].filter(e=>e.getClientRects().length).map(e=>e.id)");
     assert.deepEqual(await markControls(),['mark-add'],'the empty marks section has only Add');
     assert.equal(await run("markPlacing && markTarget===null && byId('mark-add').getAttribute('aria-pressed')==='true' && document.activeElement===byId('mark-add')"),true,'opening marks immediately focuses plus and arms placement');
@@ -726,10 +741,10 @@ try{
     assert.equal(await run("(()=>{const original=mapMarks[0].label;mapMarks[0].label='Длинная подпись для проверки переноса слов на карте';renderMapMarks();const r=document.querySelector('.map-note-label').getBoundingClientRect();mapMarks[0].label=original;renderMapMarks();return r.width<=160&&r.width>65&&r.height>=38})()"),true,'long marker labels wrap at the width limit');
     assert.equal(await run("!document.querySelector('.map-note-label b') && !points.a && !roadPoints.a"),true);
     await tap('#trip-settings',mobile);
-    assert.equal(await run("marksEnabledInput.checked"),true);
-    await tap('#marks-enabled',mobile);
+    await tap('#trip-reset-draft',mobile);
     await tap('#trip-ok',mobile);
-    assert.equal(await run("!marksEnabled && byId('marks-controls').hidden && mapMarks.length===1 && !document.querySelector('.map-note-label')"),true);
+    await until("!tripDialog.open");
+    assert.equal(await run("marksEnabled && !byId('marks-controls').hidden && mapMarks.length===1 && !!document.querySelector('.map-note-label')"),true,'resetting settings does not hide or remove marks');
     await tap('#quick-marks',mobile);
     assert.equal(await run("markPlacing && markTarget===null && mapMarks.length===1"),true,'entering with existing marks still selects Add without moving them');
     await run("marksLayer.getLayers()[0].getTooltip().getElement().click();true");

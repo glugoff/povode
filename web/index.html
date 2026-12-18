@@ -136,7 +136,7 @@
     <h2>Как пользоваться</h2>
     <p>Выбери режим внизу слева. Для маршрута по воде поставь на карте точку A, затем B. Чтобы продолжить маршрут, нажми «+» и поставь C, D и следующие точки. Нажми на водную или дорожную линию, чтобы вставить точку в этот маршрут. Если сейчас ставишь метку или рисуешь трек, нажми иконку этого инструмента ещё раз, чтобы выйти из него. «−» удаляет последнюю точку, оставляя минимум A и B. Сервис сложит расстояния всех участков. На телефоне нажми на плашку с расстоянием, чтобы открыть кнопки точек и расчёты. Точки можно перетаскивать. Если метка рядом с водой, сервис попробует привязать её к воде в пределах 500 м.</p>
     <h2>Топливо и время в пути</h2>
-    <p>В настройках укажи расход, цену за литр или среднюю скорость. Время считается без остановок. Кнопка ×2 рядом с маршрутом и галочка в настройках включают итог туда-обратно.</p>
+    <p>Включи расчёты и укажи расход, цену топлива или скорость. Время считается без остановок. «×2» показывает итог туда-обратно.</p>
     <h2>По дорогам</h2>
     <p>Нажми иконку автомобиля внизу слева и поставь дорожную точку A, затем B. «+» добавляет следующие точки. Расход и скорость для дорог задаются отдельно. При нажатии «Поделиться» сервис сохраняет точки и настройки. Их сможет открыть любой, у кого есть короткая ссылка. Дорожный маршрут пересчитывается при открытии. Этот замер не заменяет маршрут по воде.</p>
     <h2>Треки</h2>
@@ -159,6 +159,8 @@
     </div>
     <div id="trip-scroll">
     <fieldset class="trip-group trip-water"><legend>По воде</legend>
+      <label class="trip-toggle"><input id="water-calc-enabled" type="checkbox" aria-controls="water-options"> Включить расчёты<span class="visually-hidden"> по воде</span></label>
+      <div id="water-options" class="trip-options" hidden>
     <label class="trip-toggle"><input id="trip-fuel-on" type="checkbox"> Расход топлива</label>
     <label class="trip-field" for="trip-fuel-rate"><span>Литров на 100 км</span><input id="trip-fuel-rate" type="text" inputmode="decimal" maxlength="12" placeholder="Например, 30" disabled></label>
     <label class="trip-field" for="trip-fuel-price"><span>Цена за литр, ₽</span><input id="trip-fuel-price" type="text" inputmode="decimal" maxlength="12" placeholder="Например, 65" disabled></label>
@@ -166,11 +168,11 @@
     <label class="trip-field" for="trip-speed"><span>Средняя скорость, км/ч</span><input id="trip-speed" type="text" inputmode="decimal" maxlength="12" placeholder="Например, 20" disabled></label>
     <label class="trip-toggle"><input id="trip-double" type="checkbox"> Умножать на 2</label>
     <p id="trip-hint" class="trip-validation" role="status" hidden></p>
+      </div>
     </fieldset>
     <fieldset class="trip-group trip-road"><legend>По дорогам</legend>
-      <label class="trip-toggle"><input id="road-enabled" type="checkbox"> Включить автомобильный маршрут</label>
-      <div id="road-options" hidden>
-
+      <label class="trip-toggle"><input id="road-calc-enabled" type="checkbox" aria-controls="road-options"> Включить расчёты<span class="visually-hidden"> по дорогам</span></label>
+      <div id="road-options" class="trip-options" hidden>
       <label class="trip-toggle"><input id="road-fuel-on" type="checkbox"> Расход топлива</label>
       <label class="trip-field" for="road-fuel-rate"><span>Литров на 100 км</span><input id="road-fuel-rate" type="text" inputmode="decimal" maxlength="12" placeholder="Например, 10" disabled></label>
       <label class="trip-field" for="road-trip-fuel-price"><span>Цена за литр, ₽</span><input id="road-trip-fuel-price" type="text" inputmode="decimal" maxlength="12" placeholder="Например, 65" disabled></label>
@@ -179,12 +181,6 @@
       <label class="trip-toggle"><input id="road-double" type="checkbox"> Умножать на 2</label>
       <p id="road-trip-hint" class="trip-validation" role="status" hidden></p>
       </div>
-    </fieldset>
-    <fieldset class="trip-group trip-marks"><legend>Метки</legend>
-      <label class="trip-toggle"><input id="marks-enabled" type="checkbox"> Метки</label>
-    </fieldset>
-    <fieldset class="trip-group trip-ruler"><legend>Треки</legend>
-      <label class="trip-toggle"><input id="track-each" type="checkbox"> Расстояние у промежуточных точек рисованного трека</label>
     </fieldset>
     </div>
     <form method="dialog" class="trip-actions" id="trip-apply"><button type="button" id="trip-reset-draft">Сброс</button><button type="submit" id="trip-ok">ОК</button></form>

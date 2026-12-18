@@ -281,7 +281,6 @@ function editTrack(track:MapTrack,trigger:HTMLElement){
 }
 function setTrackEach(enabled:boolean){
  if(trackEach!==enabled){trackEach=enabled;tracks.filter(t=>t.manual).forEach(paintTrack)}
- (byId('track-each') as HTMLInputElement).checked=trackEach;
  syncTracksPanel();
 }
 function bindTracks(){
