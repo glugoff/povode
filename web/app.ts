@@ -20,50 +20,7 @@ function mapButton(id:string){
 }
 const aboutDialog=byId('about-dialog') as HTMLDialogElement;
 const aboutButton=byId('about');
-const feedbackDetails=byId('about-feedback') as HTMLDetailsElement;
-const feedbackForm=byId('feedback-form') as HTMLFormElement;
-const feedbackFields=byId('feedback-fields') as HTMLFieldSetElement;
-const feedbackSend=byId('feedback-send') as HTMLButtonElement;
-const feedbackMessage=byId('feedback-message') as HTMLTextAreaElement;
-const feedbackReply=byId('feedback-reply') as HTMLInputElement;
-const feedbackWebsite=byId('feedback-website') as HTMLInputElement;
-let feedbackSending=false;
-function feedbackStatus(message='',error=false){
- const el=byId('feedback-status');
- el.textContent=message;el.hidden=!message;el.dataset.error=String(error);
-}
-async function checkFeedback(){
- if(feedbackSending)return;
- feedbackFields.disabled=true;
- feedbackStatus('Проверяю доступность формы…');
- try{
-  const response=await fetch('/api/feedback',{signal:AbortSignal.timeout(6000)});
-  const status=response.ok?await response.json():null;
-  if(status?.enabled===true){feedbackFields.disabled=false;feedbackStatus();return}
- }catch{}
- feedbackStatus('Форма пока недоступна. Можно написать на почту ниже.',true);
-}
-feedbackForm.onsubmit=async event=>{
- event.preventDefault();
- if(feedbackSending||feedbackFields.disabled)return;
- const message=feedbackMessage.value.trim();
- if(!message){feedbackStatus('Напиши сообщение.',true);feedbackMessage.focus();return}
- feedbackSending=true;feedbackSend.disabled=true;feedbackStatus('Отправляю…');
- try{
-  const response=await fetch('/api/feedback',{
-   method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({message,reply:feedbackReply.value.trim(),website:feedbackWebsite.value}),
-   signal:AbortSignal.timeout(14000),
-  });
-  if(response.ok){feedbackForm.reset();feedbackStatus('Сообщение отправлено. Спасибо!')}
-  else if(response.status===429)feedbackStatus('Слишком много сообщений. Попробуй чуть позже.',true);
-  else if(response.status===400)feedbackStatus('Проверь сообщение и почту для ответа.',true);
-  else feedbackStatus('Не удалось отправить. Текст остался в форме, можно попробовать ещё раз.',true);
- }catch{feedbackStatus('Не удалось отправить. Текст остался в форме, можно попробовать ещё раз.',true)}
- finally{feedbackSending=false;feedbackSend.disabled=false}
-};
-feedbackDetails.addEventListener('toggle',()=>{if(feedbackDetails.open&&aboutDialog.open)void checkFeedback()});
-aboutButton.onclick=()=>{aboutDialog.showModal();if(feedbackDetails.open)void checkFeedback()};
+aboutButton.onclick=()=>aboutDialog.showModal();
 aboutDialog.addEventListener('close',()=>aboutButton.focus({preventScroll:true}));
 const guideLink=byId('open-guide') as HTMLAnchorElement;
 const guideDialog=byId('guide-dialog') as HTMLDialogElement;

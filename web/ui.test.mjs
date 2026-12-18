@@ -20,14 +20,6 @@ const optionsFor=async link=>new URLSearchParams(process.env.UI_URL?
  versions.get(new URL(link).hash.slice(3)).options);
 const testServer=createServer(async(req,res)=>{
  const pathname=new URL(req.url,'http://localhost').pathname;
- if(pathname==='/api/feedback'&&req.method==='GET'){
-  res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({enabled:true}));return;
- }
- if(pathname==='/api/feedback'&&req.method==='POST'){
-  let body='';for await(const chunk of req)body+=chunk;
-  const {message,reply}=JSON.parse(body);
-  res.writeHead(message==='Тест формы'&&reply==='test@example.com'?204:503).end();return;
- }
  if(pathname==='/api/snap'){
   res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({Lat:55.779,Lon:49.103,DistanceM:453,Found:true,LimitM:500}));return;
  }
@@ -171,22 +163,12 @@ try{
    const fullHelp=await run("aboutDialog.querySelector('.about-help').innerText");
    for(const term of ['Как пользоваться','Волги и Камы','500 м','Топливо и время в пути','GeoJSON','Как поделиться','не лоция'])assert.ok(fullHelp.includes(term),term);
    await tap('.about-help summary',mobile);
-   assert.equal(await run("!aboutDialog.querySelector('.about-help').open && !feedbackDetails.open && !feedbackForm.getClientRects().length && feedbackFields.disabled"),true,'both sections start collapsed and feedback waits until opened');
+   assert.equal(await run("!byId('about-feedback').open && !byId('about-feedback').querySelector('.about-contact').getClientRects().length"),true,'contacts stay collapsed until requested');
    await tap('#about-feedback summary',mobile);
-   assert.equal(await run("feedbackDetails.open && !!feedbackForm.getClientRects().length && !!feedbackDetails.querySelector('a[href^=mailto]').getClientRects().length"),true,'feedback and the direct email appear together');
-   if(!process.env.UI_URL){
-    await until("!feedbackFields.disabled");
-    await run("feedbackMessage.value='Временная ошибка';feedbackReply.value='test@example.com';true");
-    await tap('#feedback-send',mobile);
-    await until("byId('feedback-status').textContent.startsWith('Не удалось отправить')");
-    assert.equal(await run("feedbackMessage.value"),'Временная ошибка','failed sends preserve the typed text');
-    await run("feedbackMessage.value='Тест формы';true");
-    await tap('#feedback-send',mobile);
-    await until("byId('feedback-status').textContent.startsWith('Сообщение отправлено')");
-    assert.equal(await run("feedbackMessage.value"),'','successful send clears the form');
-   }
+   assert.deepEqual(await run("[...byId('about-feedback').querySelectorAll('a')].map(a=>[a.getAttribute('href'),!!a.getClientRects().length])"),[['mailto:glugoff@gmail.com',true],['https://t.me/glugoff',true]],'email and Telegram are visible');
+   assert.equal(await run("!byId('about-feedback').querySelector('form,input,textarea')"),true,'contact section has no form');
    await tap('#about-feedback summary',mobile);
-   assert.equal(await run("!feedbackDetails.open && !feedbackForm.getClientRects().length"),true,'feedback collapses again');
+   assert.equal(await run("!byId('about-feedback').open && !byId('about-feedback').querySelector('.about-contact').getClientRects().length"),true,'contacts collapse again');
    assert.equal(await run("(()=>{const b=aboutDialog.querySelector('.about-close').getBoundingClientRect(),s=aboutDialog.querySelector('.about-close svg').getBoundingClientRect();return Math.abs(b.x+b.width/2-s.x-s.width/2)<.5&&Math.abs(b.y+b.height/2-s.y-s.height/2)<.5})()"),true,'info close icon is centered');
    for(const term of ['Подробная справка','Волги и Камы','не для навигации','Обратная связь','Поддержать проект',version,'Что изменилось'])assert.ok(help.includes(term),term);
    assert.equal(await run("(()=>{const r=document.querySelector('dialog').getBoundingClientRect();return r.x>=0&&r.y>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()"),true);
