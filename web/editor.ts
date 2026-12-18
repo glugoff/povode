@@ -72,6 +72,22 @@ function bindObjectEditor(){
  });
 }
 
+let mapResetPending=false;
+function confirmMapReset(title:string,trigger:HTMLElement,reset:()=>HTMLElement|void){
+ const dialog=byId('map-reset-dialog') as HTMLDialogElement;
+ if(dialog.open||mapResetPending)return;
+ mapResetPending=true;
+ byId('map-reset-title').textContent=title;
+ dialog.returnValue='';
+ dialog.addEventListener('close',()=>{
+  mapResetPending=false;
+  const target=dialog.returnValue==='reset'?(reset()??trigger):trigger;
+  target.focus({preventScroll:true});
+ },{once:true});
+ dialog.showModal();
+ byId('map-reset-cancel').focus({preventScroll:true});
+}
+
 function mapObjectRow(name:string,color:string,kind:'метка'|'трек',description:string,action:()=>void,editAction:(button:HTMLButtonElement)=>void,removeAction:()=>void,distance?:string){
  const item=document.createElement('li');
  const view=document.createElement('button');view.type='button';view.className='track-view';view.title=description;

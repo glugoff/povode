@@ -307,11 +307,14 @@ function bindTracks(){
   setTrackEach((event.currentTarget as HTMLInputElement).checked);updateTrip();
  };
  byId('tracks-clear').onclick=()=>{
-  if(importingTracks||!tracks.length||!window.confirm('Удалить все треки с этой карты?'))return;
-  closeTrackPointAction();drawingTrack=null;trackDrawingArmed=false;drawingPointOrder.length=0;trackId=0;
-  for(const track of tracks)map.removeLayer(track.layer);
-  tracks=[];trackStatus();renderTrackList();
-  byId(mapMode==='tracks'?'track-draw':'quick-tracks').focus({preventScroll:true});
+  if(importingTracks||!tracks.length)return;
+  confirmMapReset('Удалить все треки?',byId('tracks-clear'),()=>{
+   if(importingTracks||!tracks.length)return byId('quick-tracks');
+   closeTrackPointAction();drawingTrack=null;trackDrawingArmed=false;drawingPointOrder.length=0;trackId=0;
+   for(const track of tracks)map.removeLayer(track.layer);
+   tracks=[];trackStatus();renderTrackList();
+   return byId(mapMode==='tracks'?'track-draw':'quick-tracks');
+  });
  };
  byId('track-draw').onclick=startTrack;
  byId('track-load').onclick=()=>file.click();

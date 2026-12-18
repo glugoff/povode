@@ -88,7 +88,7 @@ try{
   };
   const tap=async(sel,mobile)=>{
    if(mobile&&await run('(()=>{const el=document.querySelector('+JSON.stringify(sel)+');return !!el?.closest(\'#route-details\') && routePanel.dataset.collapsed===\'true\'})()'))await tap('#route-details-toggle',mobile);
-   const [x,y]=await run("(()=>{const e=document.querySelector("+JSON.stringify(sel)+");if(e.closest('#trip-dialog,#route-details,#object-dialog,#about-dialog'))e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()");
+   const [x,y]=await run("(()=>{const e=document.querySelector("+JSON.stringify(sel)+");if(e.closest('#trip-dialog,#route-details,#object-dialog,#about-dialog,#map-reset-dialog'))e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()");
    if(mobile){
     await rpc('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
     await rpc('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
@@ -1051,16 +1051,28 @@ try{
      await until("typeof marksEnabled!=='undefined' && mapMarks.length===1 && !!markPins.get(mapMarks[0])");
      assert.equal(await run("markLabelsHidden && !byId('mark-labels').checked && !document.querySelector('.map-note-label')"),true,'a fresh session restores the shared hidden labels');
      assert.equal(await run("byId('tracks-clear').hidden && !byId('marks-clear').hidden"),true,'reset buttons only show for populated sections');
-     await run("mapMarks.push({lat:55.82,lng:49.12,label:'Second mark'});renderMapMarks();window.confirm=()=>false;true");
+     await run("mapMarks.push({lat:55.82,lng:49.12,label:'Second mark'});renderMapMarks();window.confirm=()=>{throw Error('Unexpected browser confirmation')};true");
      await tap('#marks-clear',mobile);
-     assert.equal(await run("mapMarks.length===2 && markPins.size===2"),true,'cancelling bulk reset leaves both marks');
-     await run("window.confirm=()=>true;paintTrack(createTrack({name:'Imported',parts:[[[55.8,49.1],[55.81,49.11]]],manual:false}));paintTrack(createTrack({name:'Drawn',parts:[[[55.81,49.11],[55.82,49.12]]],manual:true}));renderTrackList();true");
+     assert.equal(await run("byId('map-reset-dialog').open && byId('map-reset-title').textContent==='Удалить все метки?' && document.activeElement===byId('map-reset-cancel')"),true,'custom confirmation opens and focuses the safe action');
+     await tap('#map-reset-cancel',mobile);
+     await until("!byId('map-reset-dialog').open && !mapResetPending");
+     assert.equal(await run("mapMarks.length===2 && markPins.size===2 && document.activeElement===byId('marks-clear')"),true,'cancelling bulk reset leaves both marks and returns focus');
+     await run("paintTrack(createTrack({name:'Imported',parts:[[[55.8,49.1],[55.81,49.11]]],manual:false}));paintTrack(createTrack({name:'Drawn',parts:[[[55.81,49.11],[55.82,49.12]]],manual:true}));renderTrackList();true");
      assert.equal(await run("['clear','road-clear','marks-clear','tracks-clear'].every(id=>{const el=byId(id);return getComputedStyle(el).backgroundColor===(el.matches(':hover:not(:disabled)')?'rgb(228, 243, 239)':'rgb(237, 243, 242)')})"),true,'all four map resets use the same resting and hover colors');
      await tap('#marks-clear',mobile);
+     await tap('#map-reset-confirm',mobile);
+     await until("!mapResetPending && mapMarks.length===0");
      assert.equal(await run("mapMarks.length===0 && markPins.size===0 && byId('marks-clear').hidden && tracks.length===2 && !byId('share').hidden"),true,'reset clears marks but preserves tracks');
      await tap('#quick-tracks',mobile);
      await run("addTrackPoint({lat:55.83,lng:49.13});window.removedTrackLayers=tracks.map(t=>t.layer);true");
      await tap('#tracks-clear',mobile);
+     assert.equal(await run("byId('map-reset-dialog').open && byId('map-reset-title').textContent==='Удалить все треки?'"),true,'track reset reuses the dialog with its own heading');
+     for(const type of ['keyDown','keyUp'])await rpc('Input.dispatchKeyEvent',{type,key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+     await until("!byId('map-reset-dialog').open && !mapResetPending");
+     assert.equal(await run("tracks.length===3 && !!drawingTrack"),true,'Escape preserves tracks and the draft');
+     await tap('#tracks-clear',mobile);
+     await tap('#map-reset-confirm',mobile);
+     await until("!mapResetPending && tracks.length===0");
      assert.equal(await run("tracks.length===0 && !drawingTrack && !trackDrawingArmed && removedTrackLayers.every(layer=>!map.hasLayer(layer)) && byId('tracks-clear').hidden && byId('share').hidden"),true,'reset clears imported, drawn and in-progress tracks with no active drawing');
      assert.equal(await run("location.href"),hiddenMarksLink,'bulk reset does not replace the original shared URL');
      await run("(()=>{map.setView([55.8,49.164],17,{animate:false});const p=Array.from({length:600},(_,i)=>[55.8,49.1+i*.0002]);const t=createTrack({name:'Dense',parts:[p],manual:false});paintTrack(t);return true})()");

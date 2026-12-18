@@ -258,9 +258,9 @@
 #road-panel .tabs :is(.add-route-point,.remove-route-point)>.letter{color:inherit;background:transparent;border:0}
 .map-note-dot{width:24px;height:24px;border:2px solid #fff;box-shadow:0 2px 6px #0004}
 .leaflet-tooltip.map-note-label{width:max-content;white-space:normal;overflow-wrap:anywhere;max-width:min(160px,36vw);color:#742943;border-color:#dfaabd;font-weight:600;pointer-events:auto;cursor:pointer}
-#object-dialog{width:min(23rem,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;touch-action:manipulation;padding:16px 18px;border:1px solid #e4eeec;border-radius:17px;color:#172e35;background:#fff;box-shadow:0 12px 42px #12303d36}
-#object-dialog::backdrop{background:#102a35a0}
-#object-dialog h2{margin:0;font-size:20px}
+:is(#object-dialog,#map-reset-dialog){width:min(23rem,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;touch-action:manipulation;padding:16px 18px;border:1px solid #e4eeec;border-radius:17px;color:#172e35;background:#fff;box-shadow:0 12px 42px #12303d36}
+:is(#object-dialog,#map-reset-dialog)::backdrop{background:#102a35a0}
+:is(#object-dialog,#map-reset-dialog) h2{margin:0;font-size:20px}
 #object-dialog .about-close{display:grid;place-items:center;padding:0}
 #object-form label{display:block;margin:10px 0 4px;color:#38525a;font-size:13px}
 #object-name{width:100%;min-height:44px;border:1px solid #789f96;border-radius:8px;padding:8px 10px;font:16px system-ui,sans-serif}
@@ -273,6 +273,9 @@
 .mark-swatch[aria-pressed=true] span{outline:2px solid var(--swatch);outline-offset:3px}
 .mark-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:12px}
 .mark-actions button{min-height:44px;border-radius:8px;padding:6px 12px}
+#map-reset-description{margin:8px 0 0;color:#425b60;font-size:14px;line-height:1.45}
+#map-reset-confirm{background:#a82732;color:#fff;font-weight:650}
+#map-reset-confirm:hover{background:#8c1f29}
 #object-delete{margin-right:auto;color:#822f52}
 #mark-save{background:#075d66;color:#fff;font-weight:650}
 @media (max-width:600px), (hover:none) and (pointer:coarse) and (max-height:480px){

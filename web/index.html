@@ -208,6 +208,14 @@
     </div>
     <form method="dialog" class="trip-actions" id="trip-apply"><button type="button" id="trip-reset-draft">Сброс</button><button type="submit" id="trip-ok">ОК</button></form>
   </dialog>
+  <dialog id="map-reset-dialog" aria-labelledby="map-reset-title" aria-describedby="map-reset-description">
+    <h2 id="map-reset-title"></h2>
+    <p id="map-reset-description">Объекты исчезнут с текущей карты. Ранее созданные ссылки не изменятся.</p>
+    <form method="dialog" class="mark-actions">
+      <button id="map-reset-cancel" type="submit" value="cancel" autofocus>Отмена</button>
+      <button id="map-reset-confirm" type="submit" value="reset">Удалить</button>
+    </form>
+  </dialog>
   <dialog id="object-dialog" aria-labelledby="object-title">
     <div class="about-heading">
       <h2 id="object-title">Редактировать трек</h2>

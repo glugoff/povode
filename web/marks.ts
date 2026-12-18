@@ -158,9 +158,11 @@ function bindMarksControls(){
  const labels=byId('mark-labels') as HTMLInputElement;
  labels.onchange=()=>{markLabelsHidden=!labels.checked;renderMapMarks()};
  byId('marks-clear').onclick=()=>{
-  if(!marksEnabled||!mapMarks.length||!window.confirm('Удалить все метки с этой карты?'))return;
-  mapMarks=[];cancelMarkPlacement();renderMapMarks();paintPointSelection();
-  markEditorFallback().focus({preventScroll:true});
+  if(!marksEnabled||!mapMarks.length)return;
+  confirmMapReset('Удалить все метки?',byId('marks-clear'),()=>{
+   mapMarks=[];cancelMarkPlacement();renderMapMarks();paintPointSelection();
+   return markEditorFallback();
+  });
  };
  add.onclick=()=>{if(!deselectIfPressed(add)&&mapMarks.length<MARK_LIMIT)setMarkPlacement(true)};
 }
