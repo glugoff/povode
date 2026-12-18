@@ -353,7 +353,7 @@ const tripDraftSections=[
  {master:roadCalcInput,fields:roadTripFields,options:byId('road-options'),hint:byId('road-trip-hint'),price:fuelPrices[1][0]},
 ] as const;
 const allTripFields=[...Object.values(tripFields),...Object.values(roadTripFields)];
-const tripNumber=new Intl.NumberFormat('ru',{maximumFractionDigits:2});
+const tripNumber=new Intl.NumberFormat('ru',{maximumFractionDigits:0});
 function positiveDecimal(raw:string){
  const value=raw.trim().replace(',','.');
  if(value.length>12||!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value))return null;
@@ -404,25 +404,26 @@ function resetTripDraft(){
  reviewTripDraft();
 }
 function tripDistance(meters:number){
- return meters>=1000?tripNumber.format(meters/1000)+' км':meters+' м';
+ return meters>=1000?tripNumber.format(meters/1000)+' км':tripNumber.format(meters)+' м';
 }
-function tripLiters(liters:number){
- return liters>0&&liters<0.01?'< 0,01 л':tripNumber.format(liters)+' л';
+function tripAmount(value:number,unit:string){
+ return (value>0&&value<0.5?'< 1':tripNumber.format(value))+' '+unit;
 }
+function tripLiters(liters:number){return tripAmount(liters,'л')}
 function tripDuration(minutes:number){
  const total=Math.round(minutes), hours=Math.floor(total/60), rest=total%60;
- return minutes>0&&minutes<1?'< 1 мин':hours?tripNumber.format(hours)+' ч'+(rest?' '+rest+' мин':''):total+' мин';
+ return minutes>0&&total===0?'< 1 мин':hours?tripNumber.format(hours)+' ч'+(rest?' '+rest+' мин':''):total+' мин';
 }
 function showTripDouble(id:string,value:string|null){
  const el=byId(id);
  el.hidden=value===null;
  el.textContent=value??'';
 }
-function tripRubles(value:number){return value>0&&value<0.01?'< 0,01 ₽':tripNumber.format(value)+' ₽'}
+function tripRubles(value:number){return tripAmount(value,'₽')}
 function renderTrip(prefix:string,meters:number|null,preferences:TripPreferences,double:boolean,priceValue:string){
  const fuel=preferences.fuel.enabled?positiveDecimal(preferences.fuel.value):null;
  const velocity=preferences.speed.enabled?positiveDecimal(preferences.speed.value):null;
- showTripDouble(prefix+'distance-double',double&&meters!==null?tripDistance(Math.round(meters*2)):null);
+ showTripDouble(prefix+'distance-double',double&&meters!==null?tripDistance(meters*2):null);
  const km=meters===null?null:meters/1000;
  const liters=km!==null&&fuel!==null?km*fuel/100:null;
  const minutes=km!==null&&velocity!==null?km/velocity*60:null;
@@ -471,7 +472,7 @@ function syncRouteOverview(){
  ] as const){
   const el=byId(id);
   el.hidden=meters===null;
-  el.textContent=meters===null?'':label+' · '+tripDistance(Math.round(meters*(double?2:1)))+(double?' туда-обратно':'');
+  el.textContent=meters===null?'':label+' · '+tripDistance(meters*(double?2:1))+(double?' туда-обратно':'');
  }
  routeDetailsToggle.hidden=water===null&&road===null;
  byId('overview-credit').hidden=road===null;

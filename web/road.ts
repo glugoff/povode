@@ -144,7 +144,7 @@ async function calculateRoad(fit:boolean){
     const [lat,lng]=v.points![i];roadPoints[key]={lat,lng};roadPins[key]?.setLatLng([lat,lng]);
    });
   }
-  roadCompleteCount=requestKeys.length;roadMeters=v.distanceM;distance.textContent=tripDistance(Math.round(roadMeters));distance.hidden=false;status.textContent='';updateTrip();finishRoutePanel();
+  roadCompleteCount=requestKeys.length;roadMeters=v.distanceM;distance.textContent=tripDistance(roadMeters);distance.hidden=false;status.textContent='';updateTrip();finishRoutePanel();
   if(fit){
    const bounds=roadLine.getBounds();
    if(line)bounds.extend(line.getBounds());

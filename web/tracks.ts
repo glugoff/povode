@@ -6,8 +6,6 @@ let trackId=0,drawingTrack:MapTrack|null=null,trackDrawingArmed=false,trackEach=
 const drawingPointOrder:TrackPart=[];
 let selectedTrackPoint:{track:MapTrack;node:any;popup:any}|null=null;
 const SHORT_IMPORTED_TRACK=24,TRACK_EDIT_RADIUS=3;
-const trackNumber=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
-function trackDistance(m:number){return m<1000?trackNumber.format(Math.round(m))+' м':trackNumber.format(m/1000)+' км'}
 function trackPointCount(items:TrackInput[]=tracks){return items.reduce((total,t)=>total+t.parts.reduce((n,p)=>n+p.length,0),0)}
 function createTrack(input:TrackInput){
  const id=++trackId;
@@ -19,7 +17,7 @@ function createNewTrack(input:TrackInput){
 }
 function updateTrackLength(track:MapTrack){
  const row=byId('track-list').querySelector('[data-track="'+track.id+'"] .track-length');
- if(row)row.textContent=trackDistance(track.meters);
+ if(row)row.textContent=tripDistance(track.meters);
 }
 function trackClickPlacesSomethingElse(track:MapTrack){return placingRoutePoint||markPlacing||(drawingTrack!==null&&drawingTrack!==track)}
 function onTrackStroke(track:MapTrack,part:TrackPart,p:P,focusNode=false){
@@ -149,7 +147,7 @@ function paintTrack(track:MapTrack){
   for(const {part,labels} of rendered){
    for(let i=0;i<part.length;i++){
     if(i)meters+=map.distance(part[i-1],part[i]);
-    labels[i]?.setContent(trackDistance(meters));
+    labels[i]?.setContent(tripDistance(meters));
    }
   }
   track.meters=meters;updateTrackLength(track);
@@ -186,7 +184,7 @@ function renderTrackList(){
    t.name,t.color,'трек','Показать на карте: '+t.name,
    ()=>fitTracks([t]),trigger=>editTrack(t,trigger),
    ()=>{removeTrack(t);renderTrackList();byId('track-draw').focus({preventScroll:true})},
-   trackDistance(t.meters),
+   tripDistance(t.meters),
   );
   item.dataset.track=String(t.id);list.append(item);
  }
