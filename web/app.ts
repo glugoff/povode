@@ -526,7 +526,9 @@ byId('quick-road').onclick=()=>{
 };
 byId('quick-marks').onclick=()=>{
  if(mapMode==='marks'){focusMapMode(null);return}
- setMarksEnabled(true);focusMapMode('marks');marksEnabledInput.checked=marksEnabled;updateTrip();
+ setMarksEnabled(true);focusMapMode('marks');marksEnabledInput.checked=marksEnabled;
+ if(mapMarks.length<MARK_LIMIT){setMarkPlacement(true);byId('mark-add').focus({preventScroll:true})}
+ updateTrip();
 };
 tripButton.onclick=()=>{resetTripDraft();tripDialog.showModal();byId('trip-scroll').scrollTop=0;tripButton.setAttribute('aria-expanded','true')};
 tripDialog.addEventListener('close',()=>{if(tripDialog.open)return;resetTripDraft();tripButton.setAttribute('aria-expanded','false');tripButton.focus({preventScroll:true})});

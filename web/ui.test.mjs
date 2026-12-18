@@ -683,11 +683,12 @@ try{
     assert.equal(await run("marksEnabled && marksEnabledInput.checked && !byId('marks-controls').hidden && byId('quick-marks').getAttribute('aria-pressed')==='true'"),true);
     const markControls=()=>run("[...byId('marks-controls').querySelectorAll('.mark-choice')].filter(e=>e.getClientRects().length).map(e=>e.id)");
     assert.deepEqual(await markControls(),['mark-add'],'the empty marks section shows just plus');
+    assert.equal(await run("markPlacing && markTarget===null && byId('mark-add').getAttribute('aria-pressed')==='true' && document.activeElement===byId('mark-add')"),true,'opening marks immediately focuses plus and arms placement');
     await tap('#mark-add',mobile);
-    assert.equal(await run("byId('mark-add').getAttribute('aria-pressed')"),'true','plus is selected even for the first mark');
-    await tap('#mark-add',mobile);
-    assert.equal(await run("markPlacing"),false,'a second tap cancels first-mark placement');
-    await tap('#mark-add',mobile);
+    assert.equal(await run("markPlacing"),false,'tapping the selected plus cancels placement');
+    await tap('#quick-marks',mobile);
+    assert.equal(await run("mapMode===null && !markPlacing"),true);
+    await tap('#quick-marks',mobile);
     await run("map.fire('click',{latlng:L.latLng(55.8,49.12)});true");
     assert.equal(await run("byId('mark-dialog').open && mapMarks.length===0 && !snapshot"),true);
     await input('mark-label','<b>Лагерь</b>');
@@ -704,6 +705,7 @@ try{
     await tap('#trip-ok',mobile);
     assert.equal(await run("!marksEnabled && byId('marks-controls').hidden && mapMarks.length===1 && !document.querySelector('.map-note-label')"),true);
     await tap('#quick-marks',mobile);
+    assert.equal(await run("markPlacing && markTarget===null && mapMarks.length===1"),true,'entering with existing marks still selects Add without moving them');
     await run("marksLayer.getLayers()[0].fire('click');true");
     assert.equal(await run("byId('mark-dialog').open && !byId('mark-delete').hidden"),true);
     const markTone=()=>run("getComputedStyle(byId('mark-1').querySelector('.mark-key')).backgroundColor");
