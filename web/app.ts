@@ -344,7 +344,7 @@ A.onclick=()=>selectPoint('a');
 B.onclick=()=>selectPoint('b');
 addButton.onclick=()=>{const key=appendPoint();if(key)selectPoint(key)};
 removeButton.onclick=()=>{focusMapMode('water');removeWaterStop()};
-clearButton.onclick=()=>confirmMapReset('Сбросить маршрут по воде?',clearButton,()=>{focusMapMode('water');clear();return A},true);
+clearButton.onclick=()=>confirmMapReset('Сбросить маршрут по воде?',clearButton,()=>{focusMapMode(null);clear();return byId('map')},true);
 map.on('click',(e:any)=>{
  const p=map.wrapLatLng(e.latlng);
  if(mapMode==='marks'){if(markPlacing)placeMapMark(p);return}

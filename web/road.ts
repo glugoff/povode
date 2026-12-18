@@ -163,5 +163,5 @@ function bindRoadControls(){
  byId('road-a').onclick=()=>selectRoadPoint('a');
  byId('road-b').onclick=()=>selectRoadPoint('b');
  const reset=byId('road-clear');
- reset.onclick=()=>confirmMapReset('Сбросить маршрут по дорогам?',reset,()=>{focusMapMode('road');clearRoad();pickRoad('a');return byId('road-a')},true);
+ reset.onclick=()=>confirmMapReset('Сбросить маршрут по дорогам?',reset,()=>{focusMapMode(null);clearRoad();paintPointSelection();return byId('map')},true);
 }

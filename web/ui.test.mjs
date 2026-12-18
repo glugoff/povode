@@ -638,12 +638,15 @@ try{
     assert.equal(await run("roadKeys.length===5 && !!roadLine && roadCompleteCount===3 && !!roadPoints.e"),true);
     await tap('#quick-tracks',mobile);
     assert.equal(await run("roadKeys.length===3 && !!roadLine && !roadPoints.e && !byId('road-panel').hidden"),true,'switching removes unfinished road extensions but preserves the route');
+    await run("focusMapMode('road');true");
     await tap('#road-clear',mobile);
     assert.equal(await run("byId('map-reset-dialog').open && byId('map-reset-title').textContent==='Сбросить маршрут по дорогам?' && !!roadLine && !!snapshot && document.activeElement===byId('map-reset-cancel')"),true,'opening road confirmation leaves both routes alone');
     await tap('#map-reset-cancel',mobile);
     await until("!mapResetPending");
-    assert.equal(await run("!!roadLine && !!snapshot && document.activeElement===byId('road-clear')"),true,'cancel leaves road route and returns focus');
+    assert.equal(await run("!!roadLine && !!snapshot && mapMode==='road' && byId('quick-road').getAttribute('aria-pressed')==='true' && document.activeElement===byId('road-clear')"),true,'cancel leaves road route and returns focus');
     await resetRoute('#road-clear',mobile);
+    assert.equal(await run("mapMode===null && roadActive===null && byId('quick-road').getAttribute('aria-pressed')==='false' && document.activeElement===byId('map')"),true,'road reset leaves no active drawing tool');
+    await run("map.fire('click',{latlng:L.latLng(55.8,49.12)});true");
     assert.equal(await run("byId('road-b').getClientRects().length"),0,'road reset hides B again');
     assert.equal(await run("!roadPoints.a && !roadPoints.b && !roadPoints.c && roadKeys.length===2 && !roadLine && byId('road-distance').hidden && !!snapshot"),true);
     await tap('#trip-settings',mobile);
@@ -654,12 +657,15 @@ try{
     await run("setRoadEnabled(false);true");
     await run("if(window.roadNativeFetch)window.fetch=window.roadNativeFetch;true");
    }
+   await run("focusMapMode('water');true");
    await tap('#clear',mobile);
    assert.equal(await run("byId('map-reset-dialog').open && byId('map-reset-title').textContent==='Сбросить маршрут по воде?' && !!snapshot && document.activeElement===byId('map-reset-cancel')"),true,'water reset needs confirmation');
    for(const type of ['keyDown','keyUp'])await rpc('Input.dispatchKeyEvent',{type,key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
    await until("!mapResetPending");
-   assert.equal(await run("!!snapshot && !!line && document.activeElement===byId('clear')"),true,'Escape preserves the water route');
+   assert.equal(await run("!!snapshot && !!line && mapMode==='water' && byId('quick-water').getAttribute('aria-pressed')==='true' && document.activeElement===byId('clear')"),true,'Escape preserves the water route');
    await resetRoute('#clear',mobile);
+   assert.equal(await run("mapMode===null && active===null && byId('quick-water').getAttribute('aria-pressed')==='false' && document.activeElement===byId('map')"),true,'water reset leaves no active drawing tool');
+   await run("map.fire('click',{latlng:L.latLng(55.8,49.12)});true");
    assert.equal(await run("!points.a && !points.b && result.hidden && document.querySelector('#share').hidden && document.querySelector('#clear').hidden && location.hash==='' "),true);
    assert.ok(await panelWidth()<=idleWidth+18,'panel shrinks again after Reset');
    if(!process.env.UI_URL){
@@ -738,7 +744,7 @@ try{
     await run("window.fetch=window.baseFetch;focusMapMode('tracks');true");
     await resetRoute('#clear',mobile);
     assert.deepEqual(await run("keys"),['a','b']);
-    assert.equal(await run("mapMode==='water' && !drawingTrack"),true);
+    assert.equal(await run("mapMode===null && !drawingTrack"),true);
    }
 
    if(!process.env.UI_URL){
