@@ -48,7 +48,7 @@
       <button type="button" id="add-point" class="route-key add-route-point" aria-label="Добавить точку маршрута" title="Добавить точку маршрута"><span class="letter"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h8M8 4v8"/></svg></span></button>
       <button type="button" id="clear" title="Очистить маршрут" hidden>Сброс</button>
     </div>
-    <div id="result" role="status" hidden><div class="distance-pair"><strong id="distance"></strong><span id="distance-double" class="trip-extra" hidden></span></div><button type="button" id="share" class="map-control" title="Поделиться маршрутом" aria-label="Поделиться маршрутом" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m8 11 8-4m-8 6 8 4" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="2.6" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="6" r="2.6" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="18" r="2.6" stroke="currentColor" stroke-width="1.8"/></svg></button></div>
+    <div id="result" role="status" hidden><div class="distance-pair"><strong id="distance"></strong><span id="distance-double" class="trip-extra" hidden></span></div></div>
 
     <div id="trip-summary" hidden>
       <div id="trip-values" class="trip-result-values" role="status">
@@ -69,7 +69,7 @@
         <button id="road-add" type="button" class="route-key add-route-point" aria-label="Добавить точку на дороге" title="Добавить точку на дороге"><span class="letter"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h8M8 4v8"/></svg></span></button>
         <button id="road-clear" type="button" hidden>Сброс</button>
       </div>
-      <div id="road-result"><div class="distance-pair" role="status"><strong id="road-distance" hidden></strong><span id="road-distance-double" class="trip-extra" hidden></span></div><button type="button" id="road-share" class="map-control" title="Поделиться дорожным маршрутом" aria-label="Поделиться дорожным маршрутом" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m8 11 8-4m-8 6 8 4" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="2.6" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="6" r="2.6" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="18" r="2.6" stroke="currentColor" stroke-width="1.8"/></svg></button></div>
+      <div id="road-result"><div class="distance-pair" role="status"><strong id="road-distance" hidden></strong><span id="road-distance-double" class="trip-extra" hidden></span></div></div>
       <div id="road-trip-summary" hidden>
         <div class="trip-result-values" role="status">
           <div id="road-trip-fuel-row" hidden><span class="trip-label">Топливо</span><div class="trip-pair"><strong id="road-trip-fuel-value"></strong><span id="road-trip-fuel-double" class="trip-extra" hidden></span></div></div>
@@ -100,13 +100,15 @@
         <button id="track-draw" type="button" aria-pressed="false">Рисовать</button>
         <button id="track-undo" type="button" title="Убрать последнюю точку" aria-label="Убрать последнюю точку" hidden>↶</button>
         <button id="track-load" type="button" title="GPX, KML, GeoJSON">Загрузить</button>
-        <button id="track-share" type="button" aria-label="Поделиться треками" title="Поделиться треками" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></svg></button>
         <input id="track-files" type="file" accept=".gpx,.kml,.geojson,.json" multiple hidden>
       </div>
+      <label id="track-intermediate-row" class="track-intermediate">
+        <input id="track-intermediate" type="checkbox" role="switch" aria-label="Расстояния в промежуточных точках">
+        <span>Расстояния по точкам</span>
+      </label>
       <p id="track-status" role="status"></p>
       <ul id="track-list" class="map-object-list"></ul>
     </section>
-    <p id="share-toast" role="status"></p>
     <p id="status" role="status" aria-live="polite"></p>
     <p id="notice" role="status" hidden></p>
     </div>
@@ -115,7 +117,9 @@
       <button id="quick-road" type="button" title="По дорогам" aria-label="По дорогам" aria-pressed="false"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 11 1.6-4.3A1 1 0 0 1 7.5 6h9a1 1 0 0 1 .9.7L19 11M5 17v2m14-2v2"/><rect x="3.5" y="11" width="17" height="6" rx="2"/><path d="M7 14h1m8 0h1"/></svg></button>
       <button id="quick-marks" type="button" title="Метки" aria-label="Метки" aria-pressed="false"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.4"/></svg></button>
       <button type="button" id="quick-tracks" title="Треки" aria-label="Треки" aria-pressed="false"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.4 16.4 4.2-8.8m3.3-.4 3.2 4m3-.8 1.1-4.1"/><circle cx="4.3" cy="18.3" r="2"/><circle cx="10.6" cy="5.9" r="2"/><circle cx="17.4" cy="12.8" r="2"/><circle cx="20.7" cy="4.2" r="2"/></svg></button>
+      <button type="button" id="share" title="Поделиться картой" aria-label="Поделиться картой" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m8 11 8-4m-8 6 8 4" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="2.6" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="6" r="2.6" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="18" r="2.6" stroke="currentColor" stroke-width="1.8"/></svg></button>
     </div>
+    <p id="share-toast" role="status"></p>
   </section>
   <dialog id="about-dialog" aria-labelledby="about-title">
     <div class="about-heading">
@@ -130,11 +134,11 @@
     <h2>По дорогам</h2>
     <p>Нажми иконку автомобиля внизу слева и поставь дорожную точку A, затем B. «+» добавляет следующие точки. Расход и скорость для дорог задаются отдельно. При нажатии «Поделиться» сервис сохраняет точки и настройки. Их сможет открыть любой, у кого есть короткая ссылка. Дорожный маршрут пересчитывается при открытии. Этот замер не заменяет маршрут по воде.</p>
     <h2>Треки</h2>
-    <p>Готовые треки, метки и маршруты остаются на виду при смене режима. Незаконченные точки маршрута при уходе из его режима убираются. Открой «Треки» внизу слева. Нажми «Рисовать», поставь точки на карте и нажми «Готово». «Загрузить» открывает GPX, KML и GeoJSON прямо в браузере. Треков может быть несколько. Нажми на линию на карте или карандаш в списке, чтобы изменить название и цвет. Узлы рисованного трека можно перетаскивать; длина меняется сразу. Нажми название в списке, чтобы найти трек на карте, или «×», чтобы удалить. При «Поделиться» треки сохраняются в ссылке вместе с маршрутом или отдельно. Сами файлы на сервер не отправляются.</p>
+    <p>Готовые треки, метки и маршруты остаются на виду при смене режима. Незаконченные точки маршрута при уходе из его режима убираются. Открой «Треки» внизу слева и сразу ставь точки на карте. Нажми «Готово», чтобы закончить. Переключатель «Расстояния по точкам» показывает длину от начала рисованного трека у промежуточных точек. «Загрузить» открывает GPX, KML и GeoJSON прямо в браузере. Треков может быть несколько. Нажми на линию на карте или карандаш в списке, чтобы изменить название и цвет. Узлы рисованного трека можно перетаскивать; длина меняется сразу. Нажми название в списке, чтобы найти трек на карте, или «×», чтобы удалить. При «Поделиться» треки сохраняются в ссылке вместе с маршрутом или отдельно. Сами файлы на сервер не отправляются.</p>
     <h2>Метки</h2>
     <p>Нажми «Метки» внизу слева и выбери место на карте. Для следующей метки нажми «Добавить». У каждой метки в списке есть карандаш для названия и цвета и «×» для удаления. Чтобы перенести метку, выбери её название и нажми новое место на карте. На карте перетащи цветной значок, чтобы передвинуть метку. Тап по подписи открывает редактор.</p>
     <h2>Как поделиться</h2>
-    <p>После расчёта нажми значок справа от расстояния. Ссылка скопируется в буфер обмена. По ней любой сможет открыть маршрут, расчёты, треки и включённые метки. Сам по себе расчёт не сохраняется.</p>
+    <p>Нажми «Поделиться картой» справа от кнопок режимов. Ссылка скопируется в буфер обмена. По ней любой сможет открыть все готовые маршруты, расчёты, треки и включённые метки. Сам по себе расчёт не сохраняется.</p>
     <h2>Где работает</h2>
     <p>Для расчёта подготовлены бассейны Волги и Камы: основные русла, притоки и водохранилища. Карта видна по всему миру, но за пределами атласа расчёт не гарантирован. Внутри атласа тоже возможны пробелы в данных.</p>
     <h2>Что означает расстояние</h2>
@@ -174,7 +178,7 @@
       <label class="trip-toggle"><input id="marks-enabled" type="checkbox"> Метки</label>
     </fieldset>
     <fieldset class="trip-group trip-ruler"><legend>Треки</legend>
-      <label class="trip-toggle"><input id="track-each" type="checkbox"> Расстояние у каждой точки рисованного трека</label>
+      <label class="trip-toggle"><input id="track-each" type="checkbox"> Расстояние у промежуточных точек рисованного трека</label>
     </fieldset>
     </div>
     <form method="dialog" class="trip-actions" id="trip-apply"><button type="button" id="trip-reset-draft">Сброс</button><button type="submit" id="trip-ok">ОК</button></form>

@@ -111,7 +111,7 @@ function paintPointSelection(){
  B.hidden=!points.a;
  byId('road-b').hidden=!roadPoints.a;
  syncTracksPanel();
- const measuring=markPlacing||!!drawingTrack;
+ const measuring=markPlacing||trackDrawingArmed;
  const roadKey=!measuring&&roadEnabled?roadActive:null;
  const waterKey=measuring||roadKey?null:active;
  for(const [group,markers,prefix,selected] of [[keys,pins,'pick-',waterKey],[roadKeys,roadPins,'road-',roadKey]] as const){
@@ -178,7 +178,7 @@ function locateInsertion(path:Coord[],stops:P[],p:P,legEnds?:number[]){
 function onRouteStroke(e:any,insert:(p:P)=>void,complete:boolean,road=false){
  const p=map.wrapLatLng(e.latlng);
  if(markPlacing){placeMapMark(p);return}
- if(drawingTrack){addTrackPoint(p);return}
+ if(trackDrawingArmed){addTrackPoint(p);return}
  const mode=road?'road':'water';
  if(mapMode===mode&&placingRoutePoint){map.fire('click',{latlng:e.latlng});return}
  if(complete)insert(p);
@@ -304,7 +304,7 @@ clearButton.onclick=()=>{focusMapMode('water');clear();A.focus({preventScroll:tr
 map.on('click',(e:any)=>{
  const p=map.wrapLatLng(e.latlng);
  if(mapMode==='marks'){if(markPlacing)placeMapMark(p);return}
- if(drawingTrack){addTrackPoint(p);return}
+ if(trackDrawingArmed){addTrackPoint(p);return}
  if(mapMode==='road'){if(roadEnabled&&roadActive)placeRoad(roadActive,p);return}
  if(mapMode!=='water'||active===null)return;
  pending?.abort();pending=null;
@@ -490,7 +490,7 @@ function updateTrip(){
  const compactTotal=byId('overview-fuel-total');
  compactTotal.hidden=!show;
  compactTotal.textContent=show?(partial?'Топливо ('+(waterCost===null?'дороги':'вода')+') · ':'Топливо · ')+tripRubles(total):'';
- byId('road-share').hidden=!roadEnabled||roadMeters===null||snapshot!==null;
+ updateShareButton();
  syncRouteOverview();
 }
 for(const [button,road] of [['trip-round',false],['road-trip-round',true]] as const){
@@ -568,7 +568,7 @@ byId('trip-apply').addEventListener('submit',event=>{
  }
  appliedFuelPrice=fuelPrices[0][0].value.trim();appliedRoadFuelPrice=fuelPrices[1][0].value.trim();
  appliedDouble=tripDouble.checked;appliedRoadDouble=roadDoubleInput.checked;
- if(trackEach!==trackEachInput.checked){trackEach=trackEachInput.checked;tracks.forEach(paintTrack)}
+ setTrackEach(trackEachInput.checked);
  const enableRoad=!roadEnabled&&roadEnabledInput.checked, enableMarks=!marksEnabled&&marksEnabledInput.checked;
  setRoadEnabled(roadEnabledInput.checked);
  setMarksEnabled(marksEnabledInput.checked);
@@ -595,7 +595,7 @@ function shareToast(message=''){
  if(message)toastTimer=window.setTimeout(()=>{el.textContent=''},4500);
 }
 function resetSnapshot(clearLink=true){
- snapshot=null;savedLink=null;byId('share').hidden=true;clearButton.hidden=keys.length===2;shareToast();updateTrip();
+ snapshot=null;savedLink=null;clearButton.hidden=keys.length===2;shareToast();updateTrip();
  if(clearLink&&location.hash.startsWith('#r='))history.replaceState(null,'',location.pathname+location.search);
 }
 function drawSnapshot(s:Snapshot,legEnds?:number[]){
@@ -605,7 +605,7 @@ function drawSnapshot(s:Snapshot,legEnds?:number[]){
  line=L.featureGroup([outline,stroke]).addTo(map);
  byId('distance').textContent=tripDistance(s.distanceM);
  snapshot=s;updateTrip();
- byId('share').hidden=false;clearButton.hidden=false;
+ clearButton.hidden=false;
  statusEl.textContent='';result.hidden=false;finishRoutePanel();
 }
 function fitRoute(){
@@ -671,9 +671,13 @@ function restoreTripParams(params:URLSearchParams){
  appliedFuelPrice=decode('',appliedTrip);
  if(params.get('roads')==='1')appliedRoadFuelPrice=decode('road',appliedRoadTrip);
 }
+function hasShareableMap(){
+ return !!snapshot||(roadEnabled&&roadMeters!==null)||hasShareableTracks()||(marksEnabled&&mapMarks.length>0);
+}
+function updateShareButton(){byId('share').hidden=!hasShareableMap()}
 async function copyShare(trigger:HTMLElement){
  const s=snapshot;
- if((!s&&roadMeters===null&&!hasShareableTracks())||sending)return;
+ if(!hasShareableMap()||sending)return;
  const currentRoad=roadLine;
  const stillCurrent=()=>snapshot===s&&roadLine===currentRoad;
  const trip=tripLinkParams();
@@ -711,7 +715,7 @@ async function copyShare(trigger:HTMLElement){
  }catch(e){if(stillCurrent())shareToast(e instanceof Error?e.message:'Не удалось сохранить ссылку.')}
  finally{sending=false;trigger.removeAttribute('aria-busy')}
 }
-for(const id of ['share','road-share','track-share']){const button=byId(id);button.onclick=()=>void copyShare(button)}
+byId('share').onclick=()=>void copyShare(byId('share'));
 
 async function openShared(){
  const params=new URLSearchParams(location.hash.slice(1));
@@ -732,10 +736,13 @@ async function openShared(){
   const url=new URL('/#r='+id,location.origin).href;
   const short=shared.options!==undefined||!options.toString();
   if(!shared.route){
-   if(options.get('roads')!=='1'&&!options.has('tracks'))throw new Error('В ссылке нет маршрута или трека.');
+   if(!options.has('roadVia')&&!options.has('tracks')&&!options.has('markers'))throw new Error('В ссылке нет маршрутов, треков или меток.');
    statusEl.textContent='';
    restoreMapOptions(options);
-   if(options.has('tracks')&&!options.has('roadVia')){focusMapMode('tracks');fitTracks()}
+   if(!options.has('roadVia')){
+    if(options.has('tracks')){focusMapMode('tracks');fitTracks()}
+    else if(mapMarks.length)map.fitBounds(L.latLngBounds(mapMarks.map(m=>[m.lat,m.lng])),{padding:[35,55],maxZoom:15,animate:false});
+   }
    if(short)savedLink={options:options.toString(),url};
    return;
   }

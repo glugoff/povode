@@ -29,8 +29,6 @@
 #about-dialog a{color:#075d66}
 
 #result:not([hidden]){display:flex;align-items:center;gap:6px}
-#share{margin-left:auto;flex:none;background:#f0f6f4;box-shadow:none}
-#share:hover{background:#d5efeb}
 #share[aria-busy=true]{opacity:.55}
 #locate{width:44px;height:44px;aspect-ratio:1;border-radius:50%}
 #locate svg,#share svg{display:block;flex:none}
@@ -44,7 +42,6 @@
 
 /* Only controls and the distance size the panel; messages wrap within it. */
 .panel :is(#status,#notice,#share-toast){contain:inline-size;overflow-wrap:anywhere}
-#share{flex-shrink:0}
 
 /* Trip estimates stay secondary to the route and do not widen its panel. */
 #trip-settings[data-active=true]{--control-fill:#d5efeb;--control-border:#80c5bd;--control-shadow:inset 0 0 0 1px #80c5bd,0 4px 14px #12303d24}
@@ -173,9 +170,6 @@
 .fuel-cost:not([hidden]) + :is(#trip-time-row,#road-trip-time-row):not([hidden]){margin-top:5px}
 
 #road-result{display:flex;align-items:center;gap:6px}
-#road-share{margin-left:auto;flex:none;background:#f0f6f4;box-shadow:none}
-#road-share:hover{background:#d5efeb}
-#road-share[aria-busy=true]{opacity:.55}
 
 /* Make the numbers used for the trip primary and the one-way values secondary. */
 .route-title{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
@@ -273,8 +267,7 @@
 .track-actions button{padding:4px 8px}
 .track-actions button[aria-pressed=true]{color:#62348a;background:#f1e5fa}
 .track-actions button:disabled{opacity:.5}
-#track-undo,#track-share,.track-delete{min-width:44px}
-#track-share:not([hidden]){display:grid;place-items:center}
+#track-undo,.track-delete{min-width:44px}
 .map-object-list{list-style:none;padding:0;margin:6px 0 0;max-height:min(190px,32vh);overflow:auto;overscroll-behavior:contain}
 .map-object-list:empty,#track-status:empty{margin:0}
 .map-object-list li{display:flex;gap:4px;align-items:center;margin-top:3px}
@@ -303,3 +296,17 @@
 .track-node:hover .track-node-dot,.track-node:focus-visible .track-node-dot{width:15px;height:15px}
 .leaflet-dragging .track-node,.leaflet-dragging .div-point{cursor:grabbing}
 .map-note-label:hover,.map-note-label:focus-visible{text-decoration:underline}
+
+.quick-modes #share{margin-left:auto;background:#e6f3ef;color:#075d66}
+.quick-modes #share:hover{background:#d5efeb}
+.quick-modes #share[hidden]{display:none}
+.track-intermediate{display:flex;align-items:center;gap:7px;min-height:44px;width:max-content;max-width:100%;padding:0 6px;font-size:12px;color:#52686f;cursor:pointer;touch-action:manipulation}
+.track-intermediate[hidden]{display:none}
+.track-intermediate input{width:29px;height:17px;margin:0;appearance:none;border:1px solid #939aa6;border-radius:20px;background:#e5e9ec;position:relative;cursor:pointer}
+.track-intermediate input::before{content:"";position:absolute;left:2px;top:2px;width:11px;height:11px;border-radius:50%;background:#687681;transition:transform .12s}
+.track-intermediate input:checked{background:#f1e5fa;border-color:#9468ab}
+.track-intermediate input:checked::before{transform:translateX(12px);background:#7436a3}
+.track-intermediate input:focus-visible{outline:2px solid #7436a3;outline-offset:3px}
+@media (max-width:600px), (hover:none) and (pointer:coarse) and (max-height:480px){
+ .panel>#share-toast:not(:empty){padding:0 8px 8px}
+}

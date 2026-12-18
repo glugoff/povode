@@ -2,7 +2,7 @@ type MapTrack=TrackInput&{id:number;color:string;layer:any;meters:number};
 const trackColors=['#7436a3','#b13d58','#35549c','#227049','#a6531f','#636128','#68439d','#375765'];
 const automaticTrackColor=(id:number)=>trackColors[(id-1)%trackColors.length];
 let tracks:MapTrack[]=[];
-let trackId=0,drawingTrack:MapTrack|null=null,trackEach=false,importingTracks=false;
+let trackId=0,drawingTrack:MapTrack|null=null,trackDrawingArmed=false,trackEach=false,importingTracks=false;
 const trackNumber=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
 function trackDistance(m:number){return m<1000?trackNumber.format(Math.round(m))+' м':trackNumber.format(m/1000)+' км'}
 function trackPointCount(items:TrackInput[]=tracks){return items.reduce((total,t)=>total+t.parts.reduce((n,p)=>n+p.length,0),0)}
@@ -46,7 +46,7 @@ function paintTrack(track:MapTrack){
   rendered.push({part,line,hit,labels});
   part.forEach(([lat,lng],i)=>{
    const end=part===ends[ends.length-1]&&i===part.length-1;
-   const showLabel=(track.manual&&trackEach)||(end&&ends.some(p=>p.length>1));
+   const showLabel=(track.manual&&trackEach&&i>0)||(end&&ends.some(p=>p.length>1));
    if(track.manual){
     const dot=document.createElement('span');dot.className='track-node-dot';dot.style.backgroundColor=track.color;
     const node=L.marker([lat,lng],{draggable:true,autoPan:true,bubblingMouseEvents:false,trackVertex:i,
@@ -87,14 +87,17 @@ function syncTracksPanel(){
  panel.hidden=!active&&tracks.length===0;
  const draw=byId('track-draw') as HTMLButtonElement,load=byId('track-load') as HTMLButtonElement;
  draw.textContent=drawingTrack?'Готово':'Рисовать';
- draw.setAttribute('aria-pressed',String(!!drawingTrack));
+ draw.setAttribute('aria-pressed',String(trackDrawingArmed));
  draw.disabled=!drawingTrack&&tracks.length>=TRACK_COUNT_LIMIT;
  load.disabled=importingTracks||tracks.length>=TRACK_COUNT_LIMIT;
  draw.hidden=load.hidden=!active;
  byId('track-status').hidden=!active;
  byId('track-undo').hidden=!active||!drawingTrack?.parts[0]?.length;
- byId('track-share').hidden=!hasShareableTracks();
- map.getContainer().classList.toggle('track-drawing',!!drawingTrack&&mapMode==='tracks');
+ const toggle=byId('track-intermediate') as HTMLInputElement;
+ byId('track-intermediate-row').hidden=!active;
+ toggle.checked=trackEach;
+ updateShareButton();
+ map.getContainer().classList.toggle('track-drawing',trackDrawingArmed&&active);
 }
 function renderTrackList(){
  const list=byId('track-list');
@@ -111,34 +114,34 @@ function renderTrackList(){
  syncTracksPanel();
 }
 function removeTrack(t:MapTrack){
- if(drawingTrack===t){drawingTrack=null;trackStatus()}
+ if(drawingTrack===t){drawingTrack=null;trackDrawingArmed=false;trackStatus()}
  tracks=tracks.filter(x=>x!==t);map.removeLayer(t.layer);
 }
 function finishTrack(){
  const current=drawingTrack;
- if(!current)return;
- drawingTrack=null;
- if(current.parts[0].length<2)removeTrack(current);
+ if(!trackDrawingArmed&&!current)return;
+ trackDrawingArmed=false;drawingTrack=null;
+ if(current&&current.parts[0].length<2)removeTrack(current);
  trackStatus();renderTrackList();
 }
 function startTrack(){
  if(drawingTrack){finishTrack();return}
  if(tracks.length>=TRACK_COUNT_LIMIT)return;
  focusMapMode('tracks');
- drawingTrack=createTrack({name:'Трек '+(trackId+1),parts:[[]],manual:true});
+ trackDrawingArmed=true;
  trackStatus('Нажимай на карту, чтобы добавить точки.');
- renderTrackList();
+ syncTracksPanel();
 }
 function addTrackPoint(p:P){
- const track=drawingTrack;if(!track||mapMode!=='tracks')return;
+ if(!trackDrawingArmed||mapMode!=='tracks')return;
+ const first=!drawingTrack;
+ const track=drawingTrack??(drawingTrack=createTrack({name:'Трек '+(trackId+1),parts:[[]],manual:true}));
  const part=track.parts[0];
  if(part.length>=500||trackPointCount()>=TRACK_POINTS_LIMIT){trackStatus('Предел точек. Нажми «Готово».');return}
  const next:[number,number]=[Number(p.lat.toFixed(5)),Number(p.lng.toFixed(5))],prev=part[part.length-1];
  if(prev&&prev[0]===next[0]&&prev[1]===next[1])return;
  part.push(next);paintTrack(track);
- const row=byId('track-list').querySelector('[data-track="'+track.id+'"] .track-length');
- if(row)row.textContent=trackDistance(track.meters);
- syncTracksPanel();
+ if(first)renderTrackList();else syncTracksPanel();
 }
 function fitTracks(items:MapTrack[]=tracks){
  const bounds=L.latLngBounds([]);
@@ -196,9 +199,21 @@ function editTrack(track:MapTrack,trigger:HTMLElement){
   },
  });
 }
+function setTrackEach(enabled:boolean){
+ if(trackEach!==enabled){trackEach=enabled;tracks.filter(t=>t.manual).forEach(paintTrack)}
+ (byId('track-each') as HTMLInputElement).checked=trackEach;
+ syncTracksPanel();
+}
 function bindTracks(){
  const file=byId('track-files') as HTMLInputElement;
- byId('quick-tracks').onclick=()=>focusMapMode(mapMode==='tracks'?null:'tracks');
+ byId('quick-tracks').onclick=()=>{
+  if(mapMode==='tracks'){focusMapMode(null);return}
+  focusMapMode('tracks');
+  if(tracks.length<TRACK_COUNT_LIMIT){startTrack();byId('track-draw').focus({preventScroll:true})}
+ };
+ (byId('track-intermediate') as HTMLInputElement).onchange=event=>{
+  setTrackEach((event.currentTarget as HTMLInputElement).checked);updateTrip();
+ };
  byId('track-draw').onclick=startTrack;
  byId('track-load').onclick=()=>file.click();
  file.onchange=()=>{const files=Array.from(file.files??[]);file.value='';void loadTrackFiles(files)};

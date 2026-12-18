@@ -62,7 +62,7 @@ function renderMapMarks(){
  marksLayer.clearLayers();markPins.clear();
  const list=byId('mark-stops');list.replaceChildren();
  (byId('mark-add') as HTMLButtonElement).disabled=mapMarks.length>=MARK_LIMIT;
- if(!marksEnabled)return;
+ if(!marksEnabled){updateShareButton();return}
  mapMarks.forEach((mark,i)=>{
   const number=String(i+1), color=markColor(i,mark.color);
   const dot=document.createElement('span');
@@ -102,7 +102,7 @@ function renderMapMarks(){
   });
   marksLayer.addLayer(pin);markPins.set(mark,pin);
  });
- syncMarkSelection();
+ syncMarkSelection();updateShareButton();
 }
 function setMarksEnabled(on:boolean){
  if(on===marksEnabled)return;

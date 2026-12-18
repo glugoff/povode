@@ -117,7 +117,8 @@ def encode(value):
     options = validate_options(value.get("options", {}))
     if "route" not in value:
         has_road = options.get("roads") == "1" and "roadVia" in options
-        if (not has_road and "tracks" not in options) or "via" in options:
+        has_marks = options.get("marks") == "1" and "markers" in options
+        if (not has_road and not has_marks and "tracks" not in options) or "via" in options:
             raise ValueError()
         return json.dumps({"options": options}, separators=(",", ":"), allow_nan=False).encode("utf-8")
     line = value.get("route")

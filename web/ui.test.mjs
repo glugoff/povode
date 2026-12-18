@@ -102,14 +102,14 @@ try{
    assert.equal(await run("document.querySelector('.brand,.fine')===null"),true);
    assert.deepEqual(await run("[...byId('route-details').querySelectorAll(':scope > section')].map(e=>e.id)"),['water-panel','road-panel','fuel-total','marks-controls','tracks-panel'],'routes and calculations precede the marks and tracks sections');
    assert.equal(await run("document.querySelector('#status').textContent"),'');
-   assert.equal(await run("document.querySelector('#share').hidden"),true);
+   assert.equal(await run("byId('share').hidden && [...document.querySelectorAll('button')].filter(e=>e.getAttribute('aria-label')?.startsWith('Поделиться')).length===1 && byId('share').parentElement.classList.contains('quick-modes')"),true,'share is one global control, hidden on a blank map');
    assert.equal(await run("getComputedStyle(document.querySelector('#clear')).display"),'none');
    const panelWidth=()=>run("document.querySelector('.panel').getBoundingClientRect().width");
    const idleWidth=await panelWidth();
    assert.equal(await run("byId('pick-b').getClientRects().length"),0,'water B is initially hidden');
    assert.ok(idleWidth<=230,'idle panel tightly fits visible buttons: '+idleWidth);
    assert.ok(await run("document.querySelector('.panel').getBoundingClientRect().right-Math.max(...['#quick-water','#quick-road','#quick-marks','#quick-tracks'].map(s=>document.querySelector(s).getBoundingClientRect().right))<=16"),'no surplus to the right of the buttons');
-   assert.deepEqual(await run("[...document.querySelectorAll('.quick-modes button')].map(e=>[e.id,e.getAttribute('aria-pressed'),e.clientWidth,e.clientHeight])"),['quick-water','quick-road','quick-marks','quick-tracks'].map(id=>[id,'false',44,44]));
+   assert.deepEqual(await run("[...document.querySelectorAll('.quick-modes button:not([hidden])')].map(e=>[e.id,e.getAttribute('aria-pressed'),e.clientWidth,e.clientHeight])"),['quick-water','quick-road','quick-marks','quick-tracks'].map(id=>[id,'false',44,44]));
    assert.equal(await run("map.fire('click',{latlng:L.latLng(55.8,49.1)});mapMode===null && !points.a && !roadPoints.a && !tracks.length && !mapMarks.length && byId('water-panel').hidden"),true,'initial map clicks are neutral');
    assert.equal(await run("document.querySelector('#locate').getBoundingClientRect().width===document.querySelector('#locate').getBoundingClientRect().height"),true);
    assert.equal(await run("document.body.scrollWidth <= innerWidth"),true);
@@ -333,8 +333,7 @@ try{
     const beforeRuler=routeGets;
     assert.equal(await run("getComputedStyle(byId('quick-tracks')).color"),await run("getComputedStyle(aboutButton).color"));
     await tap('#quick-tracks',mobile);
-    assert.equal(await run("!byId('tracks-panel').hidden && drawingTrack===null"),true);
-    await tap('#track-draw',mobile);
+    assert.equal(await run("!byId('tracks-panel').hidden && trackDrawingArmed && drawingTrack===null && document.activeElement===byId('track-draw')"),true,'tracks arms and focuses drawing without creating an empty track');
     assert.equal(await run("byId('quick-tracks').getAttribute('aria-pressed')"),'true');
     assert.equal(await run("getComputedStyle(byId('quick-tracks')).color"),'rgb(116, 54, 163)');
     assert.equal(await run("getComputedStyle(byId('quick-tracks')).backgroundColor"),'rgb(241, 229, 250)');
@@ -361,14 +360,15 @@ try{
     await tap('#track-each',mobile);
     await tap('#trip-dialog .about-close',mobile);
     assert.equal(await run("document.querySelectorAll('.track-total').length"),1,'closing without OK discards the draft');
-    await tap('#trip-settings',mobile);
-    await tap('#track-each',mobile);
-    await tap('#trip-ok',mobile);
+    await tap('#track-intermediate',mobile);
+    assert.equal(await run("trackEach && byId('track-each').checked"),true,'panel toggle updates trip settings immediately');
     const labels=await run("[...document.querySelectorAll('.track-total')].map(e=>e.textContent)");
     const expected=await run("(()=>{let sum=0;return tracks[0].parts[0].map((p,i)=>{if(i)sum+=map.distance(tracks[0].parts[0][i-1],p);return sum<1000?trackNumber.format(Math.round(sum))+' м':trackNumber.format(sum/1000)+' км'})})()");
-    assert.deepEqual(labels,expected);
-    assert.equal(labels[0],'0 м');
-    assert.equal(labels[2],rulerLabel);
+    assert.deepEqual(labels,expected.slice(1));
+    assert.equal(labels[1],rulerLabel);
+    await tap('#track-intermediate',mobile);
+    assert.equal(await run("!trackEach && !byId('track-each').checked && document.querySelectorAll('.track-total').length===1"),true,'only the endpoint remains when intermediate distances are off');
+    await tap('#track-intermediate',mobile);
     assert.equal(await run("JSON.stringify([snapshot.route,snapshot.a,snapshot.b,snapshot.distanceM])"),shape);
     assert.equal(routeGets,beforeRuler,'ruler taps do not recalculate water routing');
     assert.deepEqual(await run("readCoordinateList('1,2;91,0')"),[]);
@@ -544,8 +544,8 @@ try{
      assert.equal(params.get('roadVia'),'55.8,49.1;55.81,49.11;55.82,49.12');
      for(const [key,value] of Object.entries({fuel:'12',fuelPrice:'55',double:'1',roads:'1',roadFuel:'10',roadFuelPrice:'65',roadSpeed:'60',roadDouble:'1',trackEach:'1'}))assert.equal(params.get(key),value,key);
      await tap('#clear',mobile);
-     assert.equal(await run("!snapshot && !byId('road-share').hidden"),true);
-     const roadOnly=await copyRoute('#road-share');
+     assert.equal(await run("!snapshot && !byId('share').hidden"),true);
+     const roadOnly=await copyRoute('#share');
      assert.match(roadOnly,shortPattern);
      assert.equal((await optionsFor(roadOnly)).get('roadVia'),params.get('roadVia'));
      assert.notEqual(roadOnly,mixed);
@@ -832,6 +832,17 @@ try{
     await input('object-name','Точка');
     await tap('#object-save',mobile);
     await until("mapMarks.length===1 && !byId('object-dialog').open");
+    let marksOnlyLink;
+    if(process.env.UI_SHARE==='1'){
+     await run("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{write:async i=>{window.marksOnlyLink=await (await i[0].getType('text/plain')).text()}}});true");
+     await tap('#share',mobile);
+     await until("!!window.marksOnlyLink");
+     marksOnlyLink=await run("window.marksOnlyLink");
+     const options=await optionsFor(marksOnlyLink);
+     assert.equal(options.get('marks'),'1');
+     assert.equal(JSON.parse(options.get('markers')).length,1);
+     assert.equal(options.has('tracks')||options.has('roadVia'),false);
+    }
     await tap('#quick-tracks',mobile);
     assert.equal(await run("!byId('marks-controls').hidden && !!markPins.get(mapMarks[0])"),true,'a saved mark remains visible outside marks mode');
     await tap('#track-draw',mobile);
@@ -904,7 +915,7 @@ try{
     assert.equal(await run("document.querySelector('#track-list .track-label').textContent"),'Пеший трек');
     if(process.env.UI_SHARE==='1'){
      await run("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{write:async i=>{window.trackLink=await (await i[0].getType('text/plain')).text()}}});true");
-     await tap('#track-share',mobile);
+     await tap('#share',mobile);
      await until("!!window.trackLink");
      const trackLink=await run("window.trackLink");
      assert.match(trackLink,shortPattern);
@@ -916,7 +927,7 @@ try{
      await until("location.href==='about:blank'");
      await rpc('Page.navigate',{url:trackLink});
      await until("typeof tracks!=='undefined' && tracks.length===5");
-     assert.equal(await run("mapMode==='tracks' && drawingTrack===null && !snapshot && !roadLine"),true,'tracks-only links reopen without arming drawing');
+     assert.equal(await run("mapMode==='tracks' && !trackDrawingArmed && drawingTrack===null && !snapshot && !roadLine"),true,'tracks-only links reopen without arming drawing');
      assert.equal(await run("tracks[0].name==='Пеший трек' && tracks[0].color==='#315a93'"),true,'shared links keep track edits');
      const oldId='oldLine123456789';
      versions.set(oldId,{a:[55.78,49.01],b:[55.79,49.02],route:[[55.78,49.01],[55.79,49.02]],distanceM:2000,locks:[],options:{line:'55.8,49.1;55.81,49.11',rulerEach:'1'}});
@@ -925,6 +936,11 @@ try{
      await rpc('Page.navigate',{url:pageURL+'#r='+oldId});
      await until("typeof snapshot!=='undefined' && !!snapshot");
      assert.equal(await run("tracks.length===1 && tracks[0].name==='Линейка' && trackEach && !drawingTrack"),true,'legacy ruler links become a saved track');
+     await rpc('Page.navigate',{url:'about:blank'});
+     await until("location.href==='about:blank'");
+     await rpc('Page.navigate',{url:marksOnlyLink});
+     await until("typeof marksEnabled!=='undefined' && mapMarks.length===1 && !!markPins.get(mapMarks[0])");
+     assert.equal(await run("!snapshot && !roadLine && tracks.length===0 && !byId('share').hidden"),true,'mark-only link opens and is shareable again');
     }
    }
    console.log(width+'x'+height+': info, close/focus, zoom, favicon, route, trip estimates and reset OK');
