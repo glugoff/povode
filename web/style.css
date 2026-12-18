@@ -99,10 +99,10 @@
  .leaflet-top.leaflet-right .leaflet-control-zoom a.leaflet-disabled::before{background:#f4f4f4}
 }
 
-/* The ruler stays visually distinct from the water route. */
-.ruler-active.leaflet-grab{cursor:crosshair}
-.leaflet-tooltip.ruler-total{color:#502274;border-color:#b487d1;font-size:13px;font-weight:650;pointer-events:none}
-.leaflet-tooltip-top.ruler-total::before{border-top-color:#b487d1}
+/* Track drawing and distance labels. */
+.track-drawing.leaflet-grab{cursor:crosshair}
+.leaflet-tooltip.track-total{color:#502274;border-color:#b487d1;font-size:13px;font-weight:650;pointer-events:none}
+.leaflet-tooltip-top.track-total::before{border-top-color:#b487d1}
 
 /* Keep letter controls square and wrap additional stops on narrow screens. */
 #extra-points,#road-extra{display:contents}
@@ -222,11 +222,11 @@
 .quick-modes{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;padding-top:7px;border-top:1px solid #e4eeec}
 .quick-modes button{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;padding:0;border-radius:9px;color:#0e666c;touch-action:manipulation}
 #quick-water[aria-pressed=true]{background:#d5efeb;box-shadow:inset 0 0 0 1px #80c5bd}
-#ruler[aria-pressed=true]{color:#7436a3;background:#f1e5fa;box-shadow:inset 0 0 0 1px #b487d1}
-.panel:has(#water-panel[hidden]):has(#road-panel[hidden]):has(#marks-controls[hidden]):has(#status:empty):has(#notice[hidden]):has(#share-toast:empty) .quick-modes{margin-top:0;padding:0;border-top:0}
+#quick-tracks[aria-pressed=true]{color:#7436a3;background:#f1e5fa;box-shadow:inset 0 0 0 1px #b487d1}
+.panel:has(#water-panel[hidden]):has(#road-panel[hidden]):has(#marks-controls[hidden]):has(#tracks-panel[hidden]):has(#status:empty):has(#notice[hidden]):has(#share-toast:empty) .quick-modes{margin-top:0;padding:0;border-top:0}
 @media (max-width:600px), (hover:none) and (pointer:coarse) and (max-height:480px){
- .panel:has(#water-panel[hidden]):has(#road-panel[hidden]):has(#marks-controls[hidden]):has(#status:empty):has(#notice[hidden]):has(#share-toast:empty) #route-details{padding:0}
- .panel:has(#water-panel[hidden]):has(#road-panel[hidden]):has(#marks-controls[hidden]):has(#status:empty):has(#notice[hidden]):has(#share-toast:empty) .quick-modes{padding:8px}
+ .panel:has(#water-panel[hidden]):has(#road-panel[hidden]):has(#marks-controls[hidden]):has(#tracks-panel[hidden]):has(#status:empty):has(#notice[hidden]):has(#share-toast:empty) #route-details{padding:0}
+ .panel:has(#water-panel[hidden]):has(#road-panel[hidden]):has(#marks-controls[hidden]):has(#tracks-panel[hidden]):has(#status:empty):has(#notice[hidden]):has(#share-toast:empty) .quick-modes{padding:8px}
 }
 #quick-road[aria-pressed=true]{color:#68430f;background:#fff0d6;box-shadow:inset 0 0 0 1px #bc8e46}
 #quick-marks[aria-pressed=true]{color:#822f52;background:#f8e4ed;box-shadow:inset 0 0 0 1px #c389a1}
@@ -268,4 +268,29 @@
 #mark-save{background:#075d66;color:#fff;font-weight:650}
 @media (max-width:600px), (hover:none) and (pointer:coarse) and (max-height:480px){
  .quick-modes{flex:none;padding:5px 8px;margin:0}
+}
+
+#tracks-panel:not([hidden]){margin-top:8px;padding-top:7px;border-top:1px solid #e4eeec}
+#tracks-heading{color:#62348a}
+.track-actions{display:flex;flex-wrap:wrap;gap:4px}
+.track-actions button,.track-delete,.track-view{min-height:44px;border-radius:8px;touch-action:manipulation;font-size:13px}
+.track-actions button{padding:4px 8px}
+.track-actions button[aria-pressed=true]{color:#62348a;background:#f1e5fa}
+.track-actions button:disabled{opacity:.5}
+#track-undo,#track-share,.track-delete{min-width:44px}
+#track-share:not([hidden]){display:grid;place-items:center}
+#track-list{list-style:none;padding:0;margin:6px 0 0;max-height:min(190px,32vh);overflow:auto;overscroll-behavior:contain}
+#track-list:empty,#track-status:empty{margin:0}
+#track-list li{display:flex;gap:4px;align-items:center;margin-top:3px}
+.track-view{display:flex;flex:1;align-items:center;gap:6px;min-width:0;padding:4px 7px;text-align:left}
+.track-dot{flex:none;width:9px;height:9px;border-radius:50%}
+.track-label{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track-length{white-space:nowrap;color:#52686f;font-variant-numeric:tabular-nums}
+.track-delete{font-size:19px;color:#62536d}
+#track-status{font-size:12px;margin:6px 0 0;contain:inline-size;overflow-wrap:anywhere}
+
+@media (min-width:601px){
+ .panel:has(#tracks-panel:not([hidden])){display:flex;flex-direction:column;max-height:60dvh}
+ .panel:has(#tracks-panel:not([hidden])) #route-details{display:block;min-height:0;overflow:auto;overscroll-behavior:contain}
+ .panel:has(#tracks-panel:not([hidden])) .quick-modes{flex:none}
 }

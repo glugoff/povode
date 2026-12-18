@@ -136,7 +136,7 @@ async function calculateRoad(fit:boolean){
   if(fit){
    const bounds=roadLine.getBounds();
    if(line)bounds.extend(line.getBounds());
-   rulerPoints.forEach(p=>bounds.extend(p));
+   tracks.forEach(t=>{if(t.layer.getBounds().isValid())bounds.extend(t.layer.getBounds())});
    map.fitBounds(bounds,{paddingTopLeft:[24,35],paddingBottomRight:[62,document.querySelector('.panel')!.clientHeight+60],maxZoom:16,animate:false});
   }
  }catch(e){if(roadPending===current&&!current.signal.aborted)status.textContent=e instanceof SyntaxError?'Дорожный сервис временно недоступен.':e instanceof Error?e.message:'Дорожный сервис временно недоступен.'}

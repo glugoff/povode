@@ -38,6 +38,18 @@
       <small id="overview-credit" hidden><a href="https://routing.openstreetmap.de/about.html">OSRM / FOSSGIS</a></small>
     </div>
     <div id="route-details">
+    <section id="tracks-panel" aria-labelledby="tracks-heading" hidden>
+      <h2 class="route-heading" id="tracks-heading">Треки</h2>
+      <div class="track-actions">
+        <button id="track-draw" type="button" aria-pressed="false">Рисовать</button>
+        <button id="track-undo" type="button" title="Убрать последнюю точку" aria-label="Убрать последнюю точку" hidden>↶</button>
+        <button id="track-load" type="button" title="GPX, KML, GeoJSON">Загрузить</button>
+        <button id="track-share" type="button" aria-label="Поделиться треками" title="Поделиться треками" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></svg></button>
+        <input id="track-files" type="file" accept=".gpx,.kml,.geojson,.json" multiple hidden>
+      </div>
+      <p id="track-status" role="status"></p>
+      <ul id="track-list"></ul>
+    </section>
     <section id="water-panel" aria-label="Маршрут по воде" hidden>
     <div class="route-title"><h2 class="route-heading water-heading">По воде</h2><button type="button" id="trip-round" class="trip-round" aria-pressed="false" aria-label="Туда-обратно по воде" title="Туда-обратно по воде" hidden><span>×2</span></button></div>
     <div class="tabs">
@@ -103,9 +115,7 @@
       <button id="quick-water" type="button" title="По воде" aria-label="По воде" aria-pressed="false"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 12c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 17c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/></svg></button>
       <button id="quick-road" type="button" title="По дорогам" aria-label="По дорогам" aria-pressed="false"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 11 1.6-4.3A1 1 0 0 1 7.5 6h9a1 1 0 0 1 .9.7L19 11M5 17v2m14-2v2"/><rect x="3.5" y="11" width="17" height="6" rx="2"/><path d="M7 14h1m8 0h1"/></svg></button>
       <button id="quick-marks" type="button" title="Метки" aria-label="Метки" aria-pressed="false"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.4"/></svg></button>
-      <button type="button" id="ruler" title="Линейка: измерить по прямой" aria-label="Линейка" aria-pressed="false">
-    <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="8" width="19" height="8" rx="1.5" transform="rotate(-45 12 12)"/><path d="m7 13 2 2m1-5 2 2m1-5 2 2"/></svg>
-  </button>
+      <button type="button" id="quick-tracks" title="Треки" aria-label="Треки" aria-pressed="false"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.4 16.4 4.2-8.8m3.3-.4 3.2 4m3-.8 1.1-4.1"/><circle cx="4.3" cy="18.3" r="2"/><circle cx="10.6" cy="5.9" r="2"/><circle cx="17.4" cy="12.8" r="2"/><circle cx="20.7" cy="4.2" r="2"/></svg></button>
     </div>
   </section>
   <dialog id="about-dialog" aria-labelledby="about-title">
@@ -115,17 +125,17 @@
     </div>
     <p>Сервис прикидывает расстояние по рекам и водохранилищам.</p>
     <h2>Как пользоваться</h2>
-    <p>Выбери режим внизу слева. Для маршрута по воде поставь на карте точку A, затем B. Чтобы продолжить маршрут, нажми «+» и поставь C, D и следующие точки. Нажми на водную или дорожную линию, чтобы вставить точку в этот маршрут. Если сейчас ставишь метку или измеряешь линейкой, нажми иконку этого инструмента ещё раз, чтобы выйти из него. «−» удаляет последнюю точку, оставляя минимум A и B. Сервис сложит расстояния всех участков. На телефоне нажми на плашку с расстоянием, чтобы открыть кнопки точек и расчёты. Точки можно перетаскивать. Если метка рядом с водой, сервис попробует привязать её к воде в пределах 500 м.</p>
+    <p>Выбери режим внизу слева. Для маршрута по воде поставь на карте точку A, затем B. Чтобы продолжить маршрут, нажми «+» и поставь C, D и следующие точки. Нажми на водную или дорожную линию, чтобы вставить точку в этот маршрут. Если сейчас ставишь метку или рисуешь трек, нажми иконку этого инструмента ещё раз, чтобы выйти из него. «−» удаляет последнюю точку, оставляя минимум A и B. Сервис сложит расстояния всех участков. На телефоне нажми на плашку с расстоянием, чтобы открыть кнопки точек и расчёты. Точки можно перетаскивать. Если метка рядом с водой, сервис попробует привязать её к воде в пределах 500 м.</p>
     <h2>Топливо и время в пути</h2>
     <p>В настройках укажи расход, цену за литр или среднюю скорость. Время считается без остановок. Кнопка ×2 рядом с маршрутом и галочка в настройках включают итог туда-обратно.</p>
     <h2>По дорогам</h2>
     <p>Нажми иконку автомобиля внизу слева и поставь дорожную точку A, затем B. «+» добавляет следующие точки. Расход и скорость для дорог задаются отдельно. При нажатии «Поделиться» сервис сохраняет точки и настройки. Их сможет открыть любой, у кого есть короткая ссылка. Дорожный маршрут пересчитывается при открытии. Этот замер не заменяет маршрут по воде.</p>
-    <h2>Линейка</h2>
-    <p>Нажми линейку внизу слева и поставь несколько точек. Сумма отрезков появится у последней точки. В настройках можно включить расстояние от начала у каждой точки. Водный маршрут останется на карте. Нажми линейку ещё раз, чтобы убрать замер.</p>
+    <h2>Треки</h2>
+    <p>Открой «Треки» внизу слева. Нажми «Рисовать», поставь точки на карте и нажми «Готово». «Загрузить» открывает GPX, KML и GeoJSON прямо в браузере. Треков может быть несколько. Нажми на название, чтобы найти трек на карте, или «×», чтобы удалить его. При «Поделиться» треки сохраняются в ссылке вместе с маршрутом или отдельно. Сами файлы на сервер не отправляются.</p>
     <h2>Метки</h2>
     <p>Нажми «Метки» внизу слева и выбери место на карте. Для следующей метки нажми «+». Кнопка «−» удаляет последнюю добавленную метку. Чтобы перенести метку, выбери её цветной кружок в плашке и нажми новое место на карте. Нажми на саму метку на карте, чтобы изменить подпись, выбрать цвет или удалить её.</p>
     <h2>Как поделиться</h2>
-    <p>После расчёта нажми значок справа от расстояния. Ссылка скопируется в буфер обмена. По ней любой сможет открыть маршрут, расчёты, линейку и включённые метки. Сам по себе расчёт не сохраняется.</p>
+    <p>После расчёта нажми значок справа от расстояния. Ссылка скопируется в буфер обмена. По ней любой сможет открыть маршрут, расчёты, треки и включённые метки. Сам по себе расчёт не сохраняется.</p>
     <h2>Где работает</h2>
     <p>Для расчёта подготовлены бассейны Волги и Камы: основные русла, притоки и водохранилища. Карта видна по всему миру, но за пределами атласа расчёт не гарантирован. Внутри атласа тоже возможны пробелы в данных.</p>
     <h2>Что означает расстояние</h2>
@@ -164,8 +174,8 @@
     <fieldset class="trip-group trip-marks"><legend>Метки</legend>
       <label class="trip-toggle"><input id="marks-enabled" type="checkbox"> Метки</label>
     </fieldset>
-    <fieldset class="trip-group trip-ruler"><legend>Линейка</legend>
-      <label class="trip-toggle"><input id="ruler-each" type="checkbox"> Расстояние для каждой точки</label>
+    <fieldset class="trip-group trip-ruler"><legend>Треки</legend>
+      <label class="trip-toggle"><input id="track-each" type="checkbox"> Расстояние у каждой точки рисованного трека</label>
     </fieldset>
     </div>
     <form method="dialog" class="trip-actions" id="trip-apply"><button type="button" id="trip-reset-draft">Сброс</button><button type="submit" id="trip-ok">ОК</button></form>

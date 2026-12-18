@@ -107,9 +107,9 @@ try{
    const idleWidth=await panelWidth();
    assert.equal(await run("byId('pick-b').getClientRects().length"),0,'water B is initially hidden');
    assert.ok(idleWidth<=230,'idle panel tightly fits visible buttons: '+idleWidth);
-   assert.ok(await run("document.querySelector('.panel').getBoundingClientRect().right-Math.max(...['#quick-water','#quick-road','#quick-marks','#ruler'].map(s=>document.querySelector(s).getBoundingClientRect().right))<=16"),'no surplus to the right of the buttons');
-   assert.deepEqual(await run("[...document.querySelectorAll('.quick-modes button')].map(e=>[e.id,e.getAttribute('aria-pressed'),e.clientWidth,e.clientHeight])"),['quick-water','quick-road','quick-marks','ruler'].map(id=>[id,'false',44,44]));
-   assert.equal(await run("map.fire('click',{latlng:L.latLng(55.8,49.1)});mapMode===null && !points.a && !roadPoints.a && !rulerPoints.length && !mapMarks.length && byId('water-panel').hidden"),true,'initial map clicks are neutral');
+   assert.ok(await run("document.querySelector('.panel').getBoundingClientRect().right-Math.max(...['#quick-water','#quick-road','#quick-marks','#quick-tracks'].map(s=>document.querySelector(s).getBoundingClientRect().right))<=16"),'no surplus to the right of the buttons');
+   assert.deepEqual(await run("[...document.querySelectorAll('.quick-modes button')].map(e=>[e.id,e.getAttribute('aria-pressed'),e.clientWidth,e.clientHeight])"),['quick-water','quick-road','quick-marks','quick-tracks'].map(id=>[id,'false',44,44]));
+   assert.equal(await run("map.fire('click',{latlng:L.latLng(55.8,49.1)});mapMode===null && !points.a && !roadPoints.a && !tracks.length && !mapMarks.length && byId('water-panel').hidden"),true,'initial map clicks are neutral');
    assert.equal(await run("document.querySelector('#locate').getBoundingClientRect().width===document.querySelector('#locate').getBoundingClientRect().height"),true);
    assert.equal(await run("document.body.scrollWidth <= innerWidth"),true);
    const rightControls=await run(`['#about','#trip-settings','.leaflet-control-zoom-in','.leaflet-control-zoom-out','#locate'].map(sel=>{
@@ -330,11 +330,13 @@ try{
     await tap('#trip-double',mobile);
     await tap('#trip-ok',mobile);
     const beforeRuler=routeGets;
-    assert.equal(await run("getComputedStyle(rulerButton).color"),await run("getComputedStyle(aboutButton).color"));
-    await tap('#ruler',mobile);
-    assert.equal(await run("rulerButton.getAttribute('aria-pressed')"),'true');
-    assert.equal(await run("getComputedStyle(rulerButton).color"),'rgb(116, 54, 163)');
-    assert.equal(await run("getComputedStyle(rulerButton).backgroundColor"),'rgb(241, 229, 250)');
+    assert.equal(await run("getComputedStyle(byId('quick-tracks')).color"),await run("getComputedStyle(aboutButton).color"));
+    await tap('#quick-tracks',mobile);
+    assert.equal(await run("!byId('tracks-panel').hidden && drawingTrack===null"),true);
+    await tap('#track-draw',mobile);
+    assert.equal(await run("byId('quick-tracks').getAttribute('aria-pressed')"),'true');
+    assert.equal(await run("getComputedStyle(byId('quick-tracks')).color"),'rgb(116, 54, 163)');
+    assert.equal(await run("getComputedStyle(byId('quick-tracks')).backgroundColor"),'rgb(241, 229, 250)');
     if(mobile){
      const surface=sel=>run("(()=>{const e=document.querySelector("+JSON.stringify(sel)+"),b=getComputedStyle(e),f=getComputedStyle(e,'::before');return [b.backgroundColor,b.boxShadow,b.borderTopWidth,f.backgroundColor,f.borderRadius]})()");
      assert.deepEqual(await surface('#trip-settings'),['rgba(0, 0, 0, 0)','none','0px','rgb(213, 239, 235)','8px']);
@@ -347,31 +349,31 @@ try{
       for(const type of ['mousePressed','mouseReleased'])await rpc('Input.dispatchMouseEvent',{type,x,y,button:'left',clickCount:1});
      }
     };
-    await mapTap(45,90); await until('rulerPoints.length===1');
-    await mapTap(140,90); await until('rulerPoints.length===2');
-    await mapTap(140,170); await until('rulerPoints.length===3');
-    const ruler=await run("rulerPoints.map(p=>p.join(',')).join(';')");
-    const rulerLabel=await run("document.querySelector('.ruler-total').textContent");
+    await mapTap(45,90); await until('tracks[0].parts[0].length===1');
+    await mapTap(140,90); await until('tracks[0].parts[0].length===2');
+    await mapTap(140,170); await until('tracks[0].parts[0].length===3');
+    const ruler=await run("tracks[0].parts[0].map(p=>p.join(',')).join(';')");
+    const rulerLabel=await run("document.querySelector('.track-total').textContent");
     assert.match(rulerLabel,/^[0-9][0-9\s,]* (?:км|м)$/u);
-    assert.equal(await run("document.querySelectorAll('.ruler-total').length"),1);
+    assert.equal(await run("document.querySelectorAll('.track-total').length"),1);
     await tap('#trip-settings',mobile);
-    await tap('#ruler-each',mobile);
+    await tap('#track-each',mobile);
     await tap('#trip-dialog .about-close',mobile);
-    assert.equal(await run("document.querySelectorAll('.ruler-total').length"),1,'closing without OK discards the draft');
+    assert.equal(await run("document.querySelectorAll('.track-total').length"),1,'closing without OK discards the draft');
     await tap('#trip-settings',mobile);
-    await tap('#ruler-each',mobile);
+    await tap('#track-each',mobile);
     await tap('#trip-ok',mobile);
-    const labels=await run("[...document.querySelectorAll('.ruler-total')].map(e=>e.textContent)");
-    const expected=await run("(()=>{let sum=0;return rulerPoints.map((p,i)=>{if(i)sum+=map.distance(rulerPoints[i-1],p);return sum<1000?rulerNumber.format(Math.round(sum))+' м':rulerNumber.format(sum/1000)+' км'})})()");
+    const labels=await run("[...document.querySelectorAll('.track-total')].map(e=>e.textContent)");
+    const expected=await run("(()=>{let sum=0;return tracks[0].parts[0].map((p,i)=>{if(i)sum+=map.distance(tracks[0].parts[0][i-1],p);return sum<1000?trackNumber.format(Math.round(sum))+' м':trackNumber.format(sum/1000)+' км'})})()");
     assert.deepEqual(labels,expected);
     assert.equal(labels[0],'0 м');
     assert.equal(labels[2],rulerLabel);
     assert.equal(await run("JSON.stringify([snapshot.route,snapshot.a,snapshot.b,snapshot.distanceM])"),shape);
     assert.equal(routeGets,beforeRuler,'ruler taps do not recalculate water routing');
-    assert.deepEqual(await run("readRuler('1,2;91,0')"),[]);
+    assert.deepEqual(await run("readCoordinateList('1,2;91,0')"),[]);
     const shared=await copy();
     assert.match(shared,shortPattern);
-    assert.deepEqual(Object.fromEntries(await optionsFor(shared)),{fuel:'12.5',speed:'12',fuelPrice:'60.5',double:'1',line:ruler,rulerEach:'1'});
+    assert.deepEqual(Object.fromEntries(await optionsFor(shared)),{fuel:'12.5',speed:'12',fuelPrice:'60.5',double:'1',tracks:JSON.stringify([['Трек 1',1,[ruler.split(';').map(p=>p.split(',').map(Number))]]]),trackEach:'1'});
     sharedGets=0;routeGets=0;
     // A new navigation with no cookies and a cold JS context must load the same snapshot.
     await rpc('Network.clearBrowserCookies');
@@ -380,8 +382,8 @@ try{
     await rpc('Page.navigate',{url:shared});
     await until('location.hash.startsWith("#r=") && typeof snapshot !== "undefined" && snapshot!==null');
     assert.equal(await run("JSON.stringify([snapshot.route,snapshot.a,snapshot.b,snapshot.distanceM])"),shape);
-    assert.deepEqual(await run("[...document.querySelectorAll('.ruler-total')].map(e=>e.textContent)"),labels);
-    assert.equal(await run("rulerPoints.map(p=>p.join(',')).join(';')"),ruler);
+    assert.deepEqual(await run("[...document.querySelectorAll('.track-total')].map(e=>e.textContent)"),labels);
+    assert.equal(await run("tracks[0].parts[0].map(p=>p.join(',')).join(';')"),ruler);
     assert.equal(sharedGets,1,'route loaded by its published ID');
     assert.equal(routeGets,0,'shared routes must not be recomputed');
     assert.deepEqual(await doubles(),expectedDoubles,'shared link restores ×2 and all values');
@@ -400,18 +402,18 @@ try{
     await until("!document.querySelector('#link-dialog').open");
     await tap('#trip-settings',mobile);
     await tap('#trip-reset-draft',mobile);
-    assert.equal(await run("!fuelOn.checked && !timeOn.checked && !tripDouble.checked && !rulerEachInput.checked && !fuelRate.value && !speed.value"),true);
+    assert.equal(await run("!fuelOn.checked && !timeOn.checked && !tripDouble.checked && !trackEachInput.checked && !fuelRate.value && !speed.value"),true);
     await tap('#trip-dialog .about-close',mobile);
-    assert.equal(await run("rulerEach && appliedDouble && appliedTrip.fuel.enabled && appliedTrip.speed.enabled"),true,'reset draft is discarded without OK');
+    assert.equal(await run("trackEach && appliedDouble && appliedTrip.fuel.enabled && appliedTrip.speed.enabled"),true,'reset draft is discarded without OK');
     await tap('#trip-settings',mobile);
     await tap('#trip-reset-draft',mobile);
     await tap('#trip-ok',mobile);
-    assert.equal(await run("!rulerEach && !appliedDouble && !appliedTrip.fuel.enabled && !appliedTrip.speed.enabled && !!snapshot && rulerPoints.length===3 && document.querySelectorAll('.ruler-total').length===1"),true,'reset preserves both geometries and restores default options');
-    assert.equal(await run("!rulerActive && rulerPoints.length===3"),true,'opening shared ruler geometry does not turn on measurement');
-    await tap('#ruler',mobile);
-    await tap('#ruler',mobile);
-    assert.equal(await run("!rulerActive && rulerPoints.length===0 && !document.querySelector('.ruler-total') && !!snapshot"),true);
-    assert.equal(await run("rulerLayer.getLayers().length"),0);
+    assert.equal(await run("!trackEach && !appliedDouble && !appliedTrip.fuel.enabled && !appliedTrip.speed.enabled && !!snapshot && tracks[0].parts[0].length===3 && document.querySelectorAll('.track-total').length===1"),true,'reset preserves both geometries and restores default options');
+    assert.equal(await run("!drawingTrack && tracks[0].parts[0].length===3"),true,'opening shared ruler geometry does not turn on measurement');
+    if(await run("mapMode!=='tracks'"))await tap('#quick-tracks',mobile);
+    await tap('.track-delete',mobile);
+    assert.equal(await run("!drawingTrack && tracks.length===0 && !document.querySelector('.track-total') && !!snapshot"),true);
+    await tap('#quick-tracks',mobile);
     await rpc('Page.navigate',{url:'about:blank'});
     await until("location.href==='about:blank'");
     await rpc('Page.navigate',{url:legacy});
@@ -428,7 +430,7 @@ try{
     assert.equal(await run("!roadEnabled && byId('road-panel').hidden"),true,'roads default off');
     const water=await run("JSON.stringify(snapshot)");
     await tap('#trip-settings',mobile);
-    assert.deepEqual(await run("[...tripDialog.querySelectorAll('legend')].map(e=>e.textContent)"),['По воде','По дорогам','Метки','Линейка']);
+    assert.deepEqual(await run("[...tripDialog.querySelectorAll('legend')].map(e=>e.textContent)"),['По воде','По дорогам','Метки','Треки']);
     assert.equal(await run("[...tripDialog.querySelectorAll('.trip-group')].every(g=>{const h=g.querySelector('legend'),t=g.querySelector('.trip-toggle'),a=getComputedStyle(h),b=getComputedStyle(t),r=h.getBoundingClientRect(),s=t.getBoundingClientRect();return parseFloat(a.fontSize)>parseFloat(b.fontSize)&&Number(a.fontWeight)>Number(b.fontWeight)&&s.left>r.left&&s.height>=44})"),true,'section headings are larger and options are indented with full touch targets');
     await tap('#road-enabled',mobile);
     await tap('#trip-dialog .about-close',mobile);
@@ -524,10 +526,11 @@ try{
      await tap('#road-fuel-rate',mobile);
      await tap('#road-speed',mobile);
      await tap('#road-double',mobile);
-     await tap('#ruler-each',mobile);
+     await tap('#track-each',mobile);
      await tap('#trip-ok',mobile);
-     await tap('#ruler',mobile);
-     await run("addRulerPoint({lat:55.8,lng:49.1});addRulerPoint({lat:55.81,lng:49.11});true");
+     await tap('#quick-tracks',mobile);
+     await tap('#track-draw',mobile);
+     await run("addTrackPoint({lat:55.8,lng:49.1});addTrackPoint({lat:55.81,lng:49.11});true");
      const copyRoute=async sel=>{
       await run("window.combinedLink='';Object.defineProperty(navigator,'clipboard',{configurable:true,value:{write:async i=>{window.combinedLink=await (await i[0].getType('text/plain')).text()}}});true");
       await tap(sel,mobile);
@@ -538,7 +541,7 @@ try{
      assert.match(mixed,shortPattern);
      const params=await optionsFor(mixed);
      assert.equal(params.get('roadVia'),'55.8,49.1;55.81,49.11;55.82,49.12');
-     for(const [key,value] of Object.entries({fuel:'12',fuelPrice:'55',double:'1',roads:'1',roadFuel:'10',roadFuelPrice:'65',roadSpeed:'60',roadDouble:'1',rulerEach:'1'}))assert.equal(params.get(key),value,key);
+     for(const [key,value] of Object.entries({fuel:'12',fuelPrice:'55',double:'1',roads:'1',roadFuel:'10',roadFuelPrice:'65',roadSpeed:'60',roadDouble:'1',trackEach:'1'}))assert.equal(params.get(key),value,key);
      await tap('#clear',mobile);
      assert.equal(await run("!snapshot && !byId('road-share').hidden"),true);
      const roadOnly=await copyRoute('#road-share');
@@ -556,11 +559,12 @@ try{
       assert.equal(await run("byId('fuel-total-note').hidden"),true);
       assert.equal(await run("byId('overview-fuel-total').hidden"),false);
       assert.equal(await run("byId('road-trip-cost-double').textContent"),'41,6 ₽');
-      assert.equal(await run("!rulerActive && rulerEach && rulerPoints.length===2"),true);
+      assert.equal(await run("!drawingTrack && trackEach && tracks[0].parts[0].length===2"),true);
       assert.equal(await run("appliedTrip.fuel.value==='12' && appliedFuelPrice==='55' && appliedDouble"),true);
      }
-     if(await run("!rulerActive"))await tap('#ruler',mobile);
-     await tap('#ruler',mobile);
+     if(await run("mapMode!=='tracks'"))await tap('#quick-tracks',mobile);
+     await tap('.track-delete',mobile);
+     await tap('#quick-tracks',mobile);
      await tap('#trip-reset',mobile);
      await tap('#road-trip-reset',mobile);
     }
@@ -594,8 +598,9 @@ try{
     const colors=()=>run("keys.map(k=>[getComputedStyle(byId('pick-'+k).querySelector('.letter')).backgroundColor,pins[k]?getComputedStyle(pins[k].getElement().querySelector('.map-point')).backgroundColor:null])");
     const startColor='rgb(35, 112, 57)', endColor='rgb(159, 71, 28)', viaColor='rgb(64, 91, 139)';
     assert.deepEqual(await colors(),[[startColor,startColor],[endColor,endColor]]);
-    await tap('#ruler',mobile);
-    await run("addRulerPoint({lat:55.8,lng:49.05});addRulerPoint({lat:55.81,lng:49.06});window.legs=[]");
+    await tap('#quick-tracks',mobile);
+    await tap('#track-draw',mobile);
+    await run("addTrackPoint({lat:55.8,lng:49.05});addTrackPoint({lat:55.81,lng:49.06});window.legs=[]");
     await tap('#add-point',mobile);
     assert.deepEqual(await run("[...document.querySelectorAll('#water-panel > .tabs .route-key')].map(e=>e.id==='add-point'?'+':e.textContent)"),['A','B','C','+']);
     assert.equal(await run("byId('pick-c').getAttribute('aria-pressed')"),'true');
@@ -603,7 +608,7 @@ try{
     await run("map.fire('click',{latlng:L.latLng(55.85,49.12)});true");
     await until("snapshot?.distanceM===2500");
     assert.deepEqual(await run("legs"),[[55.77,49.02,55.79,49.08],[55.79,49.08,55.85,49.12]]);
-    assert.equal(await run("rulerPoints.length===2 && !rulerActive && mapMode==='water'"),true,'switching to water stops ruler input without clearing the ruler');
+    assert.equal(await run("tracks[0].parts[0].length===2 && !drawingTrack && mapMode==='water'"),true,'switching to water stops ruler input without clearing the ruler');
     await tap('#add-point',mobile);
     await run("map.fire('click',{latlng:L.latLng(55.9,49.17)});true");
     await until("snapshot?.distanceM===3750");
@@ -629,13 +634,15 @@ try{
     assert.deepEqual(await colors(),fourColors);
     assert.deepEqual(await run("keys.map(k=>[k,points[k].lat,points[k].lng])"),[['a',55.77,49.02],['b',55.79,49.08],['c',55.85,49.12],['d',55.9,49.17]]);
     assert.equal(routeGets,0,'restoring intermediate stops does not reroute');
-    assert.equal(await run("rulerPoints.length"),2);
+    assert.equal(await run("tracks[0].parts[0].length"),2);
     assert.equal(await run("document.body.scrollWidth <= innerWidth"),true);
     assert.equal(await run("line.getLayers()[0]._path.classList.contains('leaflet-interactive') && !line.getLayers()[0].options.bubblingMouseEvents"),true);
-    await tap('#ruler',mobile);
+    await tap('#quick-tracks',mobile);
+    await tap('#track-draw',mobile);
     await run("line.getLayers()[0].fire('click',{latlng:L.latLng(55.78,49.05)});true");
-    assert.equal(await run("keys.length===4 && rulerPoints.length===3"),true,'explicit ruler mode has priority over clicking the route');
-    await tap('#ruler',mobile);
+    assert.equal(await run("keys.length===4 && drawingTrack.parts[0].length===1"),true,'drawing mode takes priority over clicking the route');
+    await tap('#quick-tracks',mobile);
+    assert.equal(await run("tracks.length"),1,'leaving discards a one-point draft only');
     assert.equal(await run("mapMode===null && active===null"),true,'no mode or waypoint selected before tapping a route');
     await run("window.baseFetch=window.fetch;window.fetch=(url,options)=>{const u=new URL(url,location.href);if(u.pathname!=='/api/route')return baseFetch(url,options);const q=u.searchParams;const coords=['alat','alon','blat','blon'].map(k=>Number(q.get(k)));return Promise.resolve(new Response(JSON.stringify({Route:[coords.slice(0,2),coords.slice(2)],DistanceM:1250})))};map.setView([55.78,49.05],12,{animate:false});map.panBy([0,105],{animate:false});true");
     const [lineX,lineY]=await run("(()=>{const p=map.latLngToContainerPoint([55.78,49.05]),r=map.getContainer().getBoundingClientRect();return [p.x+r.x,p.y+r.y]})()");
@@ -657,10 +664,10 @@ try{
      await until("keys.length==="+n+" && !!snapshot");
     }
     assert.equal(await run("byId('remove-point').hidden"),true);
-    await run("window.fetch=window.baseFetch;setRuler(true);true");
+    await run("window.fetch=window.baseFetch;focusMapMode('tracks');true");
     await tap('#clear',mobile);
     assert.deepEqual(await run("keys"),['a','b']);
-    assert.equal(await run("mapMode==='water' && !rulerActive"),true);
+    assert.equal(await run("mapMode==='water' && !drawingTrack"),true);
    }
 
    if(!process.env.UI_URL){
@@ -791,6 +798,56 @@ try{
     assert.equal(await run("byId('mark-remove').hidden"),true,'minus hides after the last mark is removed');
     if(await run("byId('marks-controls').hidden"))await tap('#quick-marks',mobile);
     assert.deepEqual(await markControls(),['mark-add'],'deleting the last mark returns to plus only');
+   }
+   if(!process.env.UI_URL){
+    await rpc('Page.navigate',{url:'about:blank'});
+    await until("location.href==='about:blank'");
+    await rpc('Page.navigate',{url:pageURL});
+    await until("typeof tracks!=='undefined' && !!byId('quick-tracks').getClientRects().length");
+    await tap('#quick-tracks',mobile);
+    await tap('#track-draw',mobile);
+    await run("map.fire('click',{latlng:L.latLng(55.8,49.1)});map.fire('click',{latlng:L.latLng(55.81,49.11)});map.fire('click',{latlng:L.latLng(55.82,49.11)});true");
+    await tap('#track-undo',mobile);
+    await tap('#track-draw',mobile);
+    await tap('#track-draw',mobile);
+    await run("addTrackPoint({lat:55.82,lng:49.12});addTrackPoint({lat:55.83,lng:49.13});true");
+    await tap('#track-draw',mobile);
+    assert.deepEqual(await run("tracks.map(t=>[t.manual,t.parts[0].length])"),[[true,2],[true,2]],'two manual tracks, with undo on the first');
+    const gpx='<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Segments</name><trkseg><trkpt lat="55.8" lon="49.1"/><trkpt lat="55.81" lon="49.11"/></trkseg><trkseg><trkpt lat="56.8" lon="50.1"/><trkpt lat="56.81" lon="50.11"/></trkseg></trk></gpx>';
+    const kml='<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2"><Document><Placemark><name>Line</name><LineString><coordinates>49.1,55.8,7 49.11,55.81,8</coordinates></LineString></Placemark><Placemark><name>Recorded</name><gx:Track><gx:coord>49.12 55.82 7</gx:coord><gx:coord>49.13 55.83 8</gx:coord></gx:Track></Placemark></Document></kml>';
+    const geo=JSON.stringify({type:'FeatureCollection',features:[{type:'Feature',properties:{name:'<b>JSON</b>'},geometry:{type:'MultiLineString',coordinates:[[[49.12,55.82],[49.13,55.83]],[[49.92,55.92],[49.93,55.93]]]}}]});
+    const files=[['test.gpx',gpx],['test.kml',kml],['test.geojson',geo],['invalid.gpx','<!DOCTYPE x><gpx/>']];
+    await run("(()=>{const dt=new DataTransfer();for(const [name,data] of "+JSON.stringify(files)+")dt.items.add(new File([data],name));const el=byId('track-files');el.files=dt.files;el.dispatchEvent(new Event('change'));return true})()");
+    await until("tracks.length===6 && !importingTracks");
+    assert.deepEqual(await run("tracks.slice(2).map(t=>[t.name,t.parts.length])"),[['Segments',2],['Line',1],['Recorded',1],['<b>JSON</b>',2]]);
+    assert.equal(await run("document.querySelector('#track-list b')===null && byId('track-status').textContent.includes('invalid.gpx')"),true);
+    assert.ok(await run("tracks[2].meters>2000 && tracks[2].meters<3000"),'disconnected GPX segments do not add a jump to distance');
+    assert.deepEqual(await run("tracks[3].parts[0][0]"),[55.8,49.1],'longitude-first formats are decoded correctly');
+    await tap('#quick-tracks',mobile);
+    assert.equal(await run("byId('tracks-panel').hidden && tracks.length===6"),true,'leaving mode preserves all tracks');
+    await tap('#quick-tracks',mobile);
+    await tap('.track-delete',mobile);
+    assert.equal(await run("tracks.length===5 && tracks[0].name==='Трек 2'"),true,'a single track can be removed without clearing the others');
+    if(process.env.UI_SHARE==='1'){
+     await run("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{write:async i=>{window.trackLink=await (await i[0].getType('text/plain')).text()}}});true");
+     await tap('#track-share',mobile);
+     await until("!!window.trackLink");
+     const trackLink=await run("window.trackLink");
+     assert.match(trackLink,shortPattern);
+     assert.equal(JSON.parse((await optionsFor(trackLink)).get('tracks')).length,5);
+     await rpc('Page.navigate',{url:'about:blank'});
+     await until("location.href==='about:blank'");
+     await rpc('Page.navigate',{url:trackLink});
+     await until("typeof tracks!=='undefined' && tracks.length===5");
+     assert.equal(await run("mapMode==='tracks' && drawingTrack===null && !snapshot && !roadLine"),true,'tracks-only links reopen without arming drawing');
+     const oldId='oldLine123456789';
+     versions.set(oldId,{a:[55.78,49.01],b:[55.79,49.02],route:[[55.78,49.01],[55.79,49.02]],distanceM:2000,locks:[],options:{line:'55.8,49.1;55.81,49.11',rulerEach:'1'}});
+     await rpc('Page.navigate',{url:'about:blank'});
+     await until("location.href==='about:blank'");
+     await rpc('Page.navigate',{url:pageURL+'#r='+oldId});
+     await until("typeof snapshot!=='undefined' && !!snapshot");
+     assert.equal(await run("tracks.length===1 && tracks[0].name==='Линейка' && trackEach && !drawingTrack"),true,'legacy ruler links become a saved track');
+    }
    }
    console.log(width+'x'+height+': info, close/focus, zoom, favicon, route, trip estimates and reset OK');
   }

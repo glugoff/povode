@@ -18,10 +18,38 @@ MAX_POINTS = 25000
 MAX_DB = 256 * 1024 * 1024
 NUMBER = re.compile(r"(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)\Z")
 COORDINATE = re.compile(r"-?[0-9]{1,3}(?:\.[0-9]{1,5})?\Z")
-TOGGLES = {"double", "roads", "roadDouble", "ruler", "rulerEach", "marks"}
+TOGGLES = {"double", "roads", "roadDouble", "ruler", "rulerEach", "trackEach", "marks"}
 NUMBERS = {"fuel", "speed", "fuelPrice", "roadFuel", "roadSpeed", "roadFuelPrice"}
 MARK_COLORS = frozenset({"red", "amber", "green", "teal", "blue", "purple"})
 COORDINATES = {"via": (1, 24), "roadVia": (2, 26), "line": (1, 100)}
+
+def validate_tracks(value):
+    if len(value) > 350_000:
+        raise ValueError()
+    items = json.loads(value)
+    if not isinstance(items, list) or not 1 <= len(items) <= 20:
+        raise ValueError()
+    count = 0
+    for item in items:
+        if not isinstance(item, list) or len(item) != 3:
+            raise ValueError()
+        name, manual, parts = item
+        if (not isinstance(name, str) or not 1 <= len(name) <= 80 or name != name.strip()
+                or any(ord(c) < 32 or ord(c) == 127 for c in name)
+                or type(manual) is not int or manual not in (0, 1)
+                or not isinstance(parts, list) or not parts):
+            raise ValueError()
+        for part in parts:
+            if not isinstance(part, list) or len(part) < 2:
+                raise ValueError()
+            count += len(part)
+            if count > 12_000:
+                raise ValueError()
+            for point in part:
+                if (not isinstance(point, list) or len(point) != 2
+                        or any(type(c) not in (int, float) for c in point)
+                        or not -90 <= point[0] <= 90 or not -180 <= point[1] <= 180):
+                    raise ValueError()
 
 def validate_options(raw):
     if not isinstance(raw, dict):
@@ -53,6 +81,8 @@ def validate_options(raw):
                         or not isinstance(label, str) or not label.strip() or len(label) > 60
                         or any(ord(c) < 32 or ord(c) == 127 for c in label)):
                     raise ValueError()
+        elif key == "tracks":
+            validate_tracks(value)
         elif key in COORDINATES:
             min_points, max_points = COORDINATES[key]
             if len(value) > 2400:
@@ -84,7 +114,8 @@ def encode(value):
         raise ValueError()
     options = validate_options(value.get("options", {}))
     if "route" not in value:
-        if options.get("roads") != "1" or "roadVia" not in options or "via" in options:
+        has_road = options.get("roads") == "1" and "roadVia" in options
+        if (not has_road and "tracks" not in options) or "via" in options:
             raise ValueError()
         return json.dumps({"options": options}, separators=(",", ":"), allow_nan=False).encode("utf-8")
     line = value.get("route")
