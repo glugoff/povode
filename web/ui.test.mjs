@@ -125,7 +125,7 @@ try{
    assert.ok(await run("document.querySelector('.panel').getBoundingClientRect().right-Math.max(...['#quick-water','#quick-road','#quick-marks','#quick-tracks'].map(s=>document.querySelector(s).getBoundingClientRect().right))<=16"),'no surplus to the right of the buttons');
    assert.deepEqual(await run("[...document.querySelectorAll('.quick-modes button:not([hidden])')].map(e=>[e.id,e.getAttribute('aria-pressed'),e.clientWidth,e.clientHeight])"),['quick-water','quick-road','quick-marks','quick-tracks'].map(id=>[id,id==='quick-water'?'true':'false',44,44]));
    assert.equal(await run("mapMode==='water' && active==='a' && !points.a && !byId('water-panel').hidden"),true,'fresh map starts ready to place water A');
-   assert.equal(await run("byId('quick-road').querySelector('svg path[fill=currentColor][stroke=none]')!==null && byId('quick-road').querySelector('svg path:last-child').getAttribute('d').includes('m14-2')"),true,'road uses the solid forest road and two trees');
+   assert.equal(await run("byId('quick-road').querySelector('svg path').getAttribute('d').includes('M8.5 20v-2') && byId('quick-road').querySelector('svg').getAttribute('stroke-width')===byId('quick-water').querySelector('svg').getAttribute('stroke-width')"),true,'curved road has dashed markings and matches the water glyph stroke width');
    assert.equal(await run("document.querySelector('#locate').getBoundingClientRect().width===document.querySelector('#locate').getBoundingClientRect().height"),true);
    assert.equal(await run("document.body.scrollWidth <= innerWidth"),true);
    const rightControls=await run(`['#about','#trip-settings','.leaflet-control-zoom-in','.leaflet-control-zoom-out','#locate'].map(sel=>{
