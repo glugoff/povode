@@ -20,6 +20,14 @@ const optionsFor=async link=>new URLSearchParams(process.env.UI_URL?
  versions.get(new URL(link).hash.slice(3)).options);
 const testServer=createServer(async(req,res)=>{
  const pathname=new URL(req.url,'http://localhost').pathname;
+ if(pathname==='/api/feedback'&&req.method==='GET'){
+  res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({enabled:true}));return;
+ }
+ if(pathname==='/api/feedback'&&req.method==='POST'){
+  let body='';for await(const chunk of req)body+=chunk;
+  const {message,reply}=JSON.parse(body);
+  res.writeHead(message==='Тест формы'&&reply==='test@example.com'?204:503).end();return;
+ }
  if(pathname==='/api/snap'){
   res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({Lat:55.779,Lon:49.103,DistanceM:453,Found:true,LimitM:500}));return;
  }
@@ -80,7 +88,7 @@ try{
   };
   const tap=async(sel,mobile)=>{
    if(mobile&&await run('(()=>{const el=document.querySelector('+JSON.stringify(sel)+');return !!el?.closest(\'#route-details\') && routePanel.dataset.collapsed===\'true\'})()'))await tap('#route-details-toggle',mobile);
-   const [x,y]=await run("(()=>{const e=document.querySelector("+JSON.stringify(sel)+");if(e.closest('#trip-dialog,#route-details,#object-dialog'))e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()");
+   const [x,y]=await run("(()=>{const e=document.querySelector("+JSON.stringify(sel)+");if(e.closest('#trip-dialog,#route-details,#object-dialog,#about-dialog'))e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()");
    if(mobile){
     await rpc('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
     await rpc('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
@@ -140,12 +148,26 @@ try{
    const help=await run("document.querySelector('#about-dialog').innerText");
    assert.match(help,/Автор: Авдеев Михаил/u);
    assert.equal(await run("document.querySelector('#about-dialog a[href^=mailto]').getAttribute('href')"),'mailto:glugoff@gmail.com');
-   const tripHelp=await run("Array.from(aboutDialog.querySelectorAll('h2')).find(h=>h.textContent==='Топливо и время в пути').nextElementSibling.innerText");
-   assert.ok(tripHelp.length<180&&!tripHelp.includes('«ОК»')&&!tripHelp.includes('Крестик'),'help only explains trip calculations');
+   const tripHelp=await run("aboutDialog.querySelector('.about-help p').textContent");
+   assert.ok(tripHelp.length<180&&!help.includes(tripHelp),'short help is collapsed by default');
+   await tap('.about-help summary',mobile);
+   assert.equal(await run("aboutDialog.querySelector('details').open"),true);
+   await tap('.about-help summary',mobile);
+   if(!process.env.UI_URL){
+    await until("!feedbackFields.disabled");
+    await run("feedbackMessage.value='Временная ошибка';feedbackReply.value='test@example.com';true");
+    await tap('#feedback-send',mobile);
+    await until("byId('feedback-status').textContent.startsWith('Не удалось отправить')");
+    assert.equal(await run("feedbackMessage.value"),'Временная ошибка','failed sends preserve the typed text');
+    await run("feedbackMessage.value='Тест формы';true");
+    await tap('#feedback-send',mobile);
+    await until("byId('feedback-status').textContent.startsWith('Сообщение отправлено')");
+    assert.equal(await run("feedbackMessage.value"),'','successful send clears the form');
+   }
    assert.equal(await run("(()=>{const b=aboutDialog.querySelector('.about-close').getBoundingClientRect(),s=aboutDialog.querySelector('.about-close svg').getBoundingClientRect();return Math.abs(b.x+b.width/2-s.x-s.width/2)<.5&&Math.abs(b.y+b.height/2-s.y-s.height/2)<.5})()"),true,'info close icon is centered');
-   for(const term of ['Как пользоваться','Волги и Камы','500 м','Топливо и время в пути','не лоция',version,'Что изменилось'])assert.ok(help.includes(term),term);
+   for(const term of ['Как пользоваться','Волги и Камы','не для навигации','Обратная связь','Поддержать проект',version,'Что изменилось'])assert.ok(help.includes(term),term);
    assert.equal(await run("(()=>{const r=document.querySelector('dialog').getBoundingClientRect();return r.x>=0&&r.y>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()"),true);
-   if(mobile) await tap('.about-close',mobile);
+   if(mobile) await tap('#about-dialog .about-close',mobile);
    else for(const type of ['keyDown','keyUp'])await rpc('Input.dispatchKeyEvent',{type,key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
    await until("!document.querySelector('#about-dialog').open && document.activeElement.id==='about'");
    assert.equal(await run("byId('about').getBoundingClientRect().bottom<=tripButton.getBoundingClientRect().top && tripButton.getBoundingClientRect().bottom<=document.querySelector('.leaflet-control-zoom-in').getBoundingClientRect().top"),true);

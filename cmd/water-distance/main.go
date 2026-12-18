@@ -121,7 +121,7 @@ func main() {
 	if err != nil || shareURL.Hostname() != "127.0.0.1" || shareURL.Scheme != "http" || shareURL.User != nil {
 		log.Fatal("invalid local share backend URL")
 	}
-	h := withShares(handler(*assets, u), shareURL)
+	h := withFeedback(withShares(handler(*assets, u), shareURL), configuredFeedback())
 	if raw := os.Getenv("DISTANCE_STATS_URL"); raw != "" {
 		statsURL, err := url.Parse(raw)
 		if err != nil || statsURL.Scheme != "http" || statsURL.Hostname() != "127.0.0.1" || statsURL.User != nil || statsURL.RawQuery != "" || statsURL.Fragment != "" {
