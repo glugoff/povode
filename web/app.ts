@@ -203,20 +203,18 @@ function locateInsertion(path:Coord[],stops:P[],p:P,legEnds?:number[]){
  return {index,stop};
 }
 function onRouteStroke(e:any,insert:(p:P)=>void,complete:boolean,road=false){
- if(mapMode==='marks'){if(markPlacing)placeMapMark(map.wrapLatLng(e.latlng));return}
  const p=map.wrapLatLng(e.latlng);
- if(rulerActive&&!placingRoutePoint){addRulerPoint(p);return}
- const driving=Boolean(roadEnabled&&roadActive);
- if(mapMode!=='water'&&mapMode!=='road')return;
- if(!driving&&active===null)return;
- if(!complete||placingRoutePoint||road!==driving){map.fire('click',{latlng:e.latlng});return}
- insert(p);
+ if(markPlacing){placeMapMark(p);return}
+ if(rulerActive){addRulerPoint(p);return}
+ const mode=road?'road':'water';
+ if(mapMode===mode&&placingRoutePoint){map.fire('click',{latlng:e.latlng});return}
+ if(complete)insert(p);
 }
 function insertWaterStop(p:P,s:Snapshot,legEnds?:number[]){
  const stops=keys.map(k=>points[k]!);
  const loc=locateInsertion(s.route,stops,p,legEnds);
  if(!loc)return;
- invalidateWater();
+ focusMapMode('water');invalidateWater();
  stops.splice(loc.index,0,loc.stop);
  appendPoint();
  stops.forEach((v,i)=>point(keys[i],v));
@@ -758,7 +756,6 @@ async function openShared(){
   const stops=[s.a,...s.via,s.b];
   for(let i=2;i<stops.length;i++)appendPoint();
   stops.forEach(([lat,lng],i)=>point(keys[i],{lat,lng}));
-  focusMapMode('water');pick(keys[keys.length-1]);
   restoreMapOptions(options);
   drawSnapshot(s);if(short)savedLink={options:options.toString(),url};
   if(s.locks.length)warn('Через шлюз: '+s.locks.join(', ')+'. Доступность не проверяется.');
@@ -770,7 +767,6 @@ function restoreMapOptions(params:URLSearchParams){
  restoreTripParams(params);
  if(params.get('roads')==='1'){
   setRoadEnabled(true);
-  if(!points.a)focusMapMode('road');
   const stops=readRuler(params.get('roadVia'));
   if(stops.length>=2&&stops.length<=routeKeys.length){
    // Create all letter controls before placing the points, then route once.
@@ -785,7 +781,7 @@ function restoreMapOptions(params:URLSearchParams){
  if(params.get('marks')==='1'){mapMarks=readMapMarks(params.get('markers'));setMarksEnabled(true)}
  if(!tripDialog.open)resetTripDraft();
  rulerPoints=readRuler(params.get('line'));
- if(rulerPoints.length||params.get('ruler')==='1'){setRuler(true);drawRuler()}
+ if(rulerPoints.length)drawRuler();
  updateTrip();
 }
 bindRoadControls();

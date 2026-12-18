@@ -407,6 +407,8 @@ try{
     await tap('#trip-reset-draft',mobile);
     await tap('#trip-ok',mobile);
     assert.equal(await run("!rulerEach && !appliedDouble && !appliedTrip.fuel.enabled && !appliedTrip.speed.enabled && !!snapshot && rulerPoints.length===3 && document.querySelectorAll('.ruler-total').length===1"),true,'reset preserves both geometries and restores default options');
+    assert.equal(await run("!rulerActive && rulerPoints.length===3"),true,'opening shared ruler geometry does not turn on measurement');
+    await tap('#ruler',mobile);
     await tap('#ruler',mobile);
     assert.equal(await run("!rulerActive && rulerPoints.length===0 && !document.querySelector('.ruler-total') && !!snapshot"),true);
     assert.equal(await run("rulerLayer.getLayers().length"),0);
@@ -554,17 +556,19 @@ try{
       assert.equal(await run("byId('fuel-total-note').hidden"),true);
       assert.equal(await run("byId('overview-fuel-total').hidden"),false);
       assert.equal(await run("byId('road-trip-cost-double').textContent"),'41,6 ₽');
-      assert.equal(await run("rulerActive && rulerEach && rulerPoints.length===2"),true);
+      assert.equal(await run("!rulerActive && rulerEach && rulerPoints.length===2"),true);
       assert.equal(await run("appliedTrip.fuel.value==='12' && appliedFuelPrice==='55' && appliedDouble"),true);
      }
+     if(await run("!rulerActive"))await tap('#ruler',mobile);
      await tap('#ruler',mobile);
      await tap('#trip-reset',mobile);
      await tap('#road-trip-reset',mobile);
     }
     assert.equal(await run("!byId('road-remove').hidden"),true);
     assert.equal(await run("roadLine.getLayers()[0]._path.classList.contains('leaflet-interactive') && roadLine.getLayers()[0].options.bubblingMouseEvents===false"),true);
-    await run("focusMapMode('road');pickRoad('a');placingRoutePoint=false;roadLine.getLayers()[0].fire('click',{latlng:L.latLng(55.805,49.105)});true");
+    await run("focusMapMode('water');pick('b');placingRoutePoint=true;window.waterBeforeRoadStroke=JSON.stringify(points);roadLine.getLayers()[0].fire('click',{latlng:L.latLng(55.805,49.105)});true");
     await until("roadKeys.length===4 && !!roadLine");
+    assert.equal(await run("mapMode==='road' && JSON.stringify(points)===window.waterBeforeRoadStroke"),true,'a road line tap adds to roads even when a water point is selected');
     assert.deepEqual(await run("roadKeys.map(k=>[Number(roadPoints[k].lat.toFixed(5)),Number(roadPoints[k].lng.toFixed(5))])"),[[55.8,49.1],[55.805,49.105],[55.81,49.11],[55.82,49.12]]);
     assert.deepEqual(await selected(),['road-b']);
     assert.equal(await run("roadPins.b.getElement().querySelector('.map-point').dataset.selected==='true' && document.querySelectorAll('.map-point[data-selected=true]').length===1"),true);
@@ -628,12 +632,12 @@ try{
     assert.equal(await run("rulerPoints.length"),2);
     assert.equal(await run("document.body.scrollWidth <= innerWidth"),true);
     assert.equal(await run("line.getLayers()[0]._path.classList.contains('leaflet-interactive') && !line.getLayers()[0].options.bubblingMouseEvents"),true);
-    await run("line.getLayers()[0].fire('click',{latlng:L.latLng(55.78,49.05)});true");
-    assert.equal(await run("keys.length===4 && rulerPoints.length===3"),true,'ruler mode has priority over clicking the route');
     await tap('#ruler',mobile);
-    await tap('#quick-water',mobile);
-    await tap('#pick-a',mobile);
-    await run("placingRoutePoint=false;window.baseFetch=window.fetch;window.fetch=(url,options)=>{const u=new URL(url,location.href);if(u.pathname!=='/api/route')return baseFetch(url,options);const q=u.searchParams;const coords=['alat','alon','blat','blon'].map(k=>Number(q.get(k)));return Promise.resolve(new Response(JSON.stringify({Route:[coords.slice(0,2),coords.slice(2)],DistanceM:1250})))};map.setView([55.78,49.05],12,{animate:false});map.panBy([0,105],{animate:false});true");
+    await run("line.getLayers()[0].fire('click',{latlng:L.latLng(55.78,49.05)});true");
+    assert.equal(await run("keys.length===4 && rulerPoints.length===3"),true,'explicit ruler mode has priority over clicking the route');
+    await tap('#ruler',mobile);
+    assert.equal(await run("mapMode===null && active===null"),true,'no mode or waypoint selected before tapping a route');
+    await run("window.baseFetch=window.fetch;window.fetch=(url,options)=>{const u=new URL(url,location.href);if(u.pathname!=='/api/route')return baseFetch(url,options);const q=u.searchParams;const coords=['alat','alon','blat','blon'].map(k=>Number(q.get(k)));return Promise.resolve(new Response(JSON.stringify({Route:[coords.slice(0,2),coords.slice(2)],DistanceM:1250})))};map.setView([55.78,49.05],12,{animate:false});map.panBy([0,105],{animate:false});true");
     const [lineX,lineY]=await run("(()=>{const p=map.latLngToContainerPoint([55.78,49.05]),r=map.getContainer().getBoundingClientRect();return [p.x+r.x,p.y+r.y]})()");
     if(mobile){
      await rpc('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:lineX,y:lineY}]});

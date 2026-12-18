@@ -94,7 +94,7 @@ function insertRoadStop(p:P,path:Coord[]){
  const stops=roadKeys.map(k=>roadPoints[k]!);
  const loc=locateInsertion(path,stops,p);
  if(!loc)return;
- invalidateRoad();stops.splice(loc.index,0,loc.stop);
+ focusMapMode('road');invalidateRoad();stops.splice(loc.index,0,loc.stop);
  addRoadPoint();
  stops.forEach((v,i)=>markRoad(roadKeys[i],v));
  advanceRoad(roadKeys[loc.index],false);
