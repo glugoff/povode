@@ -693,7 +693,7 @@ async function copyShare(trigger:HTMLElement){
  if(rulerPoints.length)trip.set('line',rulerPoints.map(p=>p.join(',')).join(';'));
  else if(rulerActive)trip.set('ruler','1');
  if(rulerEach)trip.set('rulerEach','1');
- if(marksEnabled){trip.set('marks','1');if(mapMarks.length)trip.set('markers',JSON.stringify(mapMarks.map(m=>[Number(m.lat.toFixed(5)),Number(m.lng.toFixed(5)),m.label])))}
+ if(marksEnabled){trip.set('marks','1');if(mapMarks.length)trip.set('markers',JSON.stringify(mapMarks.map(m=>[Number(m.lat.toFixed(5)),Number(m.lng.toFixed(5)),m.label,...(m.color?[m.color]:[])])))}
  const link=saveLink(s,trip);
  // Start the clipboard operation in the click handler for browsers that
  // require user activation even while the network response is pending.

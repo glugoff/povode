@@ -20,6 +20,7 @@ NUMBER = re.compile(r"(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)\Z")
 COORDINATE = re.compile(r"-?[0-9]{1,3}(?:\.[0-9]{1,5})?\Z")
 TOGGLES = {"double", "roads", "roadDouble", "ruler", "rulerEach", "marks"}
 NUMBERS = {"fuel", "speed", "fuelPrice", "roadFuel", "roadSpeed", "roadFuelPrice"}
+MARK_COLORS = frozenset({"red", "amber", "green", "teal", "blue", "purple"})
 COORDINATES = {"via": (1, 24), "roadVia": (2, 26), "line": (1, 100)}
 
 def validate_options(raw):
@@ -42,9 +43,11 @@ def validate_options(raw):
             if not isinstance(entries, list) or not 1 <= len(entries) <= 30:
                 raise ValueError()
             for item in entries:
-                if not isinstance(item, list) or len(item) != 3:
+                if not isinstance(item, list) or len(item) not in (3, 4):
                     raise ValueError()
-                lat, lng, label = item
+                if len(item) == 4 and (not isinstance(item[3], str) or item[3] not in MARK_COLORS):
+                    raise ValueError()
+                lat, lng, label = item[:3]
                 if (type(lat) not in (int, float) or type(lng) not in (int, float)
                         or not -90 <= lat <= 90 or not -180 <= lng <= 180
                         or not isinstance(label, str) or not label.strip() or len(label) > 60

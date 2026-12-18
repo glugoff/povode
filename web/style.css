@@ -249,12 +249,19 @@
 .panel .tabs :is(.add-route-point,.remove-route-point,#mark-add)>:is(.letter,.mark-key){color:inherit;background:transparent;border:0}
 .map-note-dot{width:24px;height:24px;border:2px solid #fff;box-shadow:0 2px 6px #0004}
 .leaflet-tooltip.map-note-label{width:max-content;white-space:normal;overflow-wrap:anywhere;max-width:min(160px,36vw);color:#742943;border-color:#dfaabd;font-weight:600;pointer-events:none}
-#mark-dialog{width:min(23rem,calc(100% - 24px));padding:16px 18px;border:1px solid #e4eeec;border-radius:17px;color:#172e35;background:#fff;box-shadow:0 12px 42px #12303d36}
+#mark-dialog{width:min(23rem,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;touch-action:manipulation;padding:16px 18px;border:1px solid #e4eeec;border-radius:17px;color:#172e35;background:#fff;box-shadow:0 12px 42px #12303d36}
 #mark-dialog::backdrop{background:#102a35a0}
 #mark-dialog h2{margin:0;font-size:20px}
 #mark-dialog .about-close{display:grid;place-items:center;padding:0}
 #mark-form label{display:block;margin:10px 0 4px;color:#38525a;font-size:13px}
 #mark-label{width:100%;min-height:44px;border:1px solid #789f96;border-radius:8px;padding:8px 10px;font:16px system-ui,sans-serif}
+#mark-color-toggle{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:8px;padding:4px 10px;border-radius:8px;font-size:13px;font-weight:600}
+.mark-color-preview{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--swatch);color:#fff;font-size:11px;font-weight:700}
+#mark-palette{display:flex;flex-wrap:wrap;gap:2px;min-width:0;margin:6px 0 0;padding:0;border:0}
+#mark-palette[hidden]{display:none}
+#mark-palette legend{padding:0;color:#38525a;font-size:12px}
+.mark-swatch{display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:8px;background:transparent;touch-action:manipulation}
+.mark-swatch[aria-pressed=true] span{outline:2px solid var(--swatch);outline-offset:3px}
 .mark-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:12px}
 .mark-actions button{min-height:44px;border-radius:8px;padding:6px 12px}
 #mark-delete{margin-right:auto;color:#822f52}

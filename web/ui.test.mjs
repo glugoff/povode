@@ -80,7 +80,7 @@ try{
   };
   const tap=async(sel,mobile)=>{
    if(mobile&&await run('(()=>{const el=document.querySelector('+JSON.stringify(sel)+');return !!el?.closest(\'#route-details\') && routePanel.dataset.collapsed===\'true\'})()'))await tap('#route-details-toggle',mobile);
-   const [x,y]=await run("(()=>{const e=document.querySelector("+JSON.stringify(sel)+");if(e.closest('#trip-dialog,#route-details'))e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()");
+   const [x,y]=await run("(()=>{const e=document.querySelector("+JSON.stringify(sel)+");if(e.closest('#trip-dialog,#route-details,#mark-dialog'))e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()");
    if(mobile){
     await rpc('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
     await rpc('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
@@ -706,9 +706,26 @@ try{
     await tap('#quick-marks',mobile);
     await run("marksLayer.getLayers()[0].fire('click');true");
     assert.equal(await run("byId('mark-dialog').open && !byId('mark-delete').hidden"),true);
+    const markTone=()=>run("getComputedStyle(byId('mark-1').querySelector('.mark-key')).backgroundColor");
+    const autoTone=await markTone();
+    await tap('#mark-color-toggle',mobile);
+    assert.equal(await run("!byId('mark-palette').hidden && byId('mark-palette').querySelectorAll('button').length===7 && byId('mark-color-auto').getAttribute('aria-pressed')==='true'"),true);
+    await tap('#mark-color-red',mobile);
+    assert.equal(await run("selectedMarkColor()"),'red');
+    await tap('#mark-dialog .about-close',mobile);
+    await until("!byId('mark-dialog').open");
+    assert.equal(await markTone(),autoTone,'closing without Save does not recolor the mark');
+    await run("marksLayer.getLayers()[0].fire('click');true");
+    await tap('#mark-color-toggle',mobile);
+    await tap('#mark-color-blue',mobile);
+    assert.equal(await run("!!markDraft && selectedMarkColor()==='blue' && byId('mark-palette').hidden"),true);
     await input('mark-label','Стоянка');
     await tap('#mark-save',mobile);
-    await until("mapMarks[0].label==='Стоянка'");
+    await until("!byId('mark-dialog').open");
+    assert.equal(await run("mapMarks[0].color"),'blue');
+    await until("mapMarks[0].label==='Стоянка' && mapMarks[0].color==='blue'");
+    assert.equal(await markTone(),'rgb(49, 90, 147)');
+    assert.equal(await run("getComputedStyle(markPins.get(mapMarks[0]).getElement().querySelector('.map-note-dot')).backgroundColor"),await markTone(),'the map and panel use the same custom color');
     await run("const pin=marksLayer.getLayers()[0];pin.setLatLng([55.81,49.13]);pin.fire('dragend');true");
     assert.equal(await run("mapMarks[0].lat"),55.81);
     await tap('#mark-add',mobile);
@@ -747,13 +764,14 @@ try{
      const url=await run("window.withMarks");
      assert.match(url,shortPattern);
      const params=await optionsFor(url);
-     assert.deepEqual(JSON.parse(params.get('markers')),[[55.82,49.14,'Стоянка']]);
+     assert.deepEqual(JSON.parse(params.get('markers')),[[55.82,49.14,'Стоянка','blue']]);
      assert.equal(params.get('marks'),'1');
      await rpc('Page.navigate',{url:'about:blank'});
      await until("location.href==='about:blank'");
      await rpc('Page.navigate',{url});
      await until("typeof marksEnabled !== 'undefined' && marksEnabled && !!snapshot && mapMarks.length===1");
      assert.equal(await run("document.querySelector('.map-note-label').textContent"),'Стоянка');
+     assert.equal(await markTone(),'rgb(49, 90, 147)','share restores the chosen color');
     }
     await run("marksLayer.getLayers()[0].fire('click');true");
     await tap('#mark-delete',mobile);

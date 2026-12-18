@@ -1,4 +1,17 @@
-type MapMark=P&{label:string};
+const markPalette={
+ auto:{name:"Авто",tone:''},
+ red:{name:"Красный",tone:'#a82732'},
+ amber:{name:"Оранжевый",tone:'#9a4b11'},
+ green:{name:"Зелёный",tone:'#237039'},
+ teal:{name:"Бирюзовый",tone:'#07656a'},
+ blue:{name:"Синий",tone:'#315a93'},
+ purple:{name:"Фиолетовый",tone:'#75369b'}
+} as const;
+type MarkColor=Exclude<keyof typeof markPalette,'auto'>;
+function isMarkColor(value:unknown):value is MarkColor{
+ return typeof value==='string'&&value!=='auto'&&Object.prototype.hasOwnProperty.call(markPalette,value);
+}
+type MapMark=P&{label:string;color?:MarkColor};
 const MARK_LIMIT=30;
 let marksEnabled=false,markPlacing=false,mapMarks:MapMark[]=[];
 let marksLayer:any, markTarget:MapMark|null=null;
@@ -12,16 +25,18 @@ function readMapMarks(raw:string|null):MapMark[]{
   if(!Array.isArray(items)||items.length>MARK_LIMIT)return [];
   const out:MapMark[]=[];
   for(const item of items){
-   if(!Array.isArray(item)||item.length!==3)return [];
-   const [lat,lng,label]=item;
+   if(!Array.isArray(item)||(item.length!==3&&item.length!==4))return [];
+   const [lat,lng,label,color]=item;
    if(typeof lat!=='number'||typeof lng!=='number'||!Number.isFinite(lat)||!Number.isFinite(lng)||
     Math.abs(lat)>90||Math.abs(lng)>180||typeof label!=='string'||!label.trim()||[...label].length>60||/[\x00-\x1f\x7f]/.test(label))return [];
-   out.push({lat,lng,label});
+   if(item.length===4&&!isMarkColor(color))return [];
+   out.push(isMarkColor(color)?{lat,lng,label,color}:{lat,lng,label});
   }
   return out;
  }catch{return []}
 }
-function markColor(i:number){
+function markColor(i:number,color?:MarkColor){
+ if(color)return markPalette[color].tone;
  return 'hsl('+Math.round((331+i*137.508)%360)+' 62% 35%)';
 }
 function syncMarkSelection(){
@@ -51,7 +66,7 @@ function renderMapMarks(){
  (byId('mark-add') as HTMLButtonElement).disabled=mapMarks.length>=MARK_LIMIT;
  if(!marksEnabled)return;
  mapMarks.forEach((mark,i)=>{
-  const number=String(i+1), color=markColor(i);
+  const number=String(i+1), color=markColor(i,mark.color);
   const dot=document.createElement('span');
   dot.className='map-note-dot';dot.textContent=number;dot.style.setProperty('--mark-tone',color);
   const button=document.createElement('button');button.type='button';button.className='mark-choice';button.id='mark-'+number;
@@ -92,6 +107,9 @@ function editMapMark(point:P,existing?:MapMark,focus?:HTMLElement){
  byId('mark-delete').hidden=!existing;
  const input=byId('mark-label') as HTMLInputElement;
  input.value=existing?.label??'';input.setCustomValidity('');
+ setMarkPaletteOpen(false);
+ markDraftColor=existing?.color;
+ updateMarkColorPreview();
  dialog.showModal();input.focus();input.select();
 }
 function placeMapMark(p:P){
@@ -102,7 +120,35 @@ function placeMapMark(p:P){
   setMarkPlacement(true,markTarget,false);
  }else if(mapMarks.length<MARK_LIMIT)editMapMark(p);
 }
+function setMarkPaletteOpen(open:boolean){
+ byId('mark-palette').hidden=!open;
+ byId('mark-color-toggle').setAttribute('aria-expanded',String(open));
+}
+let markDraftColor:MarkColor|undefined;
+function selectedMarkColor(){return markDraftColor}
+function updateMarkColorPreview(){
+ const index=markDraft?.existing?mapMarks.indexOf(markDraft.existing):mapMarks.length;
+ const tone=markColor(index,selectedMarkColor());
+ byId('mark-color-toggle').style.setProperty('--swatch',tone);
+ byId('mark-color-auto').style.setProperty('--swatch',markColor(index));
+ for(const button of byId('mark-palette').querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.id==='mark-color-'+(markDraftColor??'auto')));
+}
 function bindMarksControls(){
+ const palette=byId('mark-palette');
+ for(const [code,{name,tone}] of Object.entries(markPalette)){
+  const button=document.createElement('button');
+  button.type='button';button.id='mark-color-'+code;button.className='mark-swatch';
+  button.title=name;button.setAttribute('aria-label',name);button.style.setProperty('--swatch',tone||'#963458');
+  const dot=document.createElement('span');dot.className='mark-color-preview';dot.setAttribute('aria-hidden','true');
+  if(code==='auto')dot.textContent='А';
+  button.append(dot);palette.append(button);
+  button.onclick=()=>{
+   markDraftColor=isMarkColor(code)?code:undefined;
+   updateMarkColorPreview();setMarkPaletteOpen(false);
+   byId('mark-color-toggle').focus({preventScroll:true});
+  };
+ }
+ byId('mark-color-toggle').onclick=()=>setMarkPaletteOpen(palette.hidden);
  marksLayer=L.layerGroup().addTo(map);
  const dialog=byId('mark-dialog') as HTMLDialogElement;
  const input=byId('mark-label') as HTMLInputElement;
@@ -114,9 +160,9 @@ function bindMarksControls(){
   if(!markDraft)return;
   const label=input.value.trim();
   if(!label||/[\x00-\x1f\x7f]/.test(label)){input.setCustomValidity('Введи подпись метки.');input.reportValidity();return}
-  const current=markDraft.existing??{lat:markDraft.point.lat,lng:markDraft.point.lng,label};
-  if(markDraft.existing)current.label=label;
-  else if(mapMarks.length<MARK_LIMIT)mapMarks.push(current);
+  const current:MapMark=markDraft.existing??{lat:markDraft.point.lat,lng:markDraft.point.lng,label};
+  current.label=label;current.color=selectedMarkColor();
+  if(!markDraft.existing&&mapMarks.length<MARK_LIMIT)mapMarks.push(current);
   renderMapMarks();setMarkPlacement(true,current,false);
   markReturnFocus=document.getElementById('mark-'+(mapMarks.indexOf(current)+1));
   dialog.close();
@@ -127,6 +173,7 @@ function bindMarksControls(){
   renderMapMarks();dialog.close();
  };
  dialog.addEventListener('close',()=>{
+  if(dialog.open)return; // A queued close must not discard a newly opened draft.
   markDraft=null;
   (markReturnFocus?.isConnected?markReturnFocus:byId('mark-add')).focus({preventScroll:true});
   markReturnFocus=null;

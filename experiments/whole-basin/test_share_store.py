@@ -51,6 +51,15 @@ class SharedRoutes(unittest.TestCase):
                 self.assertEqual(request("/" + combined["id"]), (200, mixed))
                 self.assertEqual(request(value=dict(source, options=dict(reversed(list(options.items()))))),
                                  (200, combined))
+                colored_options = dict(options, markers=json.dumps([[55.81, 49.13, "Стоянка", "blue"]], ensure_ascii=False))
+                colored = dict(source, options=colored_options)
+                status, colored_share = request(value=colored)
+                self.assertEqual(status, 201)
+                self.assertNotEqual(colored_share["id"], combined["id"])
+                self.assertEqual(request("/" + colored_share["id"]), (200, colored))
+                for bad_color in ("auto", "unknown", "#ffffff", {}, None):
+                    bad_markers = json.dumps([[55.81, 49.13, "Стоянка", bad_color]])
+                    self.assertEqual(request(value=dict(source, options=dict(options, markers=bad_markers)))[0], 400)
                 road_only = {"options": {"roads": "1", "roadVia": options["roadVia"]}}
                 status, road = request(value=road_only)
                 self.assertEqual(status, 201)
@@ -73,6 +82,7 @@ class SharedRoutes(unittest.TestCase):
                 self.assertEqual(request("/" + shared["id"]), (200, source))
                 self.assertEqual(request("/" + combined["id"]), (200, mixed))
                 self.assertEqual(request("/" + road["id"]), (200, road_only))
+                self.assertEqual(request("/" + colored_share["id"]), (200, colored))
             finally:
                 restored.shutdown()
                 restored.server_close()
