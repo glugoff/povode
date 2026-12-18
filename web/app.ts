@@ -122,6 +122,8 @@ function nextMissing(){
 let pins:Partial<Record<Key,any>>={};let dragState:Partial<Record<Key,'ready'|'dry'|'checking'>>={};let active:Key|null='a';
 let line:any;let pending:AbortController|null=null;
 function paintPointSelection(){
+ B.hidden=!points.a;
+ byId('road-b').hidden=!roadPoints.a;
  const measuring=markPlacing||(rulerActive&&!placingRoutePoint);
  const roadKey=!measuring&&roadEnabled?roadActive:null;
  const waterKey=measuring||roadKey?null:active;

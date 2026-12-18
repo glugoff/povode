@@ -105,8 +105,9 @@ try{
    assert.equal(await run("getComputedStyle(document.querySelector('#clear')).display"),'none');
    const panelWidth=()=>run("document.querySelector('.panel').getBoundingClientRect().width");
    const idleWidth=await panelWidth();
-   assert.ok(idleWidth<=235,'idle panel tightly fits visible buttons: '+idleWidth);
-   assert.ok(await run("document.querySelector('.panel').getBoundingClientRect().right-document.querySelector('#add-point').getBoundingClientRect().right<=16"),'no surplus to the right of the buttons');
+   assert.equal(await run("byId('pick-b').getClientRects().length"),0,'water B is initially hidden');
+   assert.ok(idleWidth<=185,'idle panel tightly fits visible buttons: '+idleWidth);
+   assert.ok(await run("document.querySelector('.panel').getBoundingClientRect().right-Math.max(...['#add-point','#quick-road','#quick-marks'].map(s=>document.querySelector(s).getBoundingClientRect().right))<=16"),'no surplus to the right of the buttons');
    assert.equal(await run("document.querySelector('#locate').getBoundingClientRect().width===document.querySelector('#locate').getBoundingClientRect().height"),true);
    assert.equal(await run("document.body.scrollWidth <= innerWidth"),true);
    const rightControls=await run(`['#about','#trip-settings','#ruler','.leaflet-control-zoom-in','.leaflet-control-zoom-out','#locate'].map(sel=>{
@@ -193,9 +194,11 @@ try{
    assert.equal(await run("byId('trip-summary').hidden"),true,'nothing to estimate before routing');
    await run("point('a',{lat:55.778,lng:49.103});true");
    assert.equal(await run("getComputedStyle(document.querySelector('#clear')).display"),'none');
+   const afterAWidth=await panelWidth();
+   assert.ok(afterAWidth>idleWidth,'water B takes space only after placing A');
    await run("finishDrag('a',pins.a)");
    assert.equal(await run("notice.hidden && notice.textContent==='' && points.a.lat!==55.778"),true,'snap moves A quietly');
-   assert.equal(await panelWidth(),idleWidth,'instructions wrap without widening the panel');
+   assert.equal(await panelWidth(),afterAWidth,'instructions wrap without widening the panel');
    await run("point('a',{lat:55.7865763,lng:48.9850545});point('b',{lat:55.7865178,lng:49.0273284});window.routeDone=route();true");
    await until('!result.hidden && line?.getLayers().length===2');
    if(mobile){
@@ -430,6 +433,7 @@ try{
     assert.equal(await run("roadEnabled && !byId('road-panel').hidden && roadActive==='a'"),true);
     const selected=()=>run("[...document.querySelectorAll('.route-key[aria-pressed=true]')].map(e=>e.id)");
     assert.deepEqual(await selected(),['road-a']);
+    assert.equal(await run("byId('road-b').getClientRects().length"),0,'road B is initially hidden');
     await tap('#pick-b',mobile);
     assert.deepEqual(await selected(),['pick-b']);
     await tap('#road-a',mobile);
@@ -440,7 +444,7 @@ try{
     assert.equal(await run("!roadPoints.a && active===null"),true);
     await tap('#road-a',mobile);
     await run("window.roadNativeFetch=window.fetch;window.roadCalls=0;window.fetch=(url,options)=>{if(url!=='/api/road')return roadNativeFetch(url,options);window.roadCalls++;window.roadBody=JSON.parse(options.body);return Promise.resolve(new Response(JSON.stringify({route:[[55.8,49.1],[55.81,49.11]],distanceM:1700,points:[[55.8,49.1],[55.81,49.11]]})))};map.fire('click',{latlng:L.latLng(55.8,49.1)});true");
-    assert.equal(await run("roadActive"),'b');
+    assert.equal(await run("roadActive==='b' && byId('road-b').getClientRects().length===1"),true,'placing road A reveals and selects B');
     assert.equal(await run("window.roadCalls"),0);
     await run("map.fire('click',{latlng:L.latLng(55.81,49.11)});true");
     await until("!byId('road-distance').hidden && roadLine.getLayers().length===2");
@@ -564,6 +568,7 @@ try{
     await until("roadKeys.length===3 && !!roadLine");
     assert.equal(await run("roadPoints.c.lat"),55.81);
     await tap('#road-clear',mobile);
+    assert.equal(await run("byId('road-b').getClientRects().length"),0,'road reset hides B again');
     assert.equal(await run("!roadPoints.a && !roadPoints.b && !roadPoints.c && roadKeys.length===2 && !roadLine && byId('road-distance').hidden && !!snapshot"),true);
     await tap('#trip-settings',mobile);
     await tap('#road-enabled',mobile);
@@ -575,7 +580,7 @@ try{
    assert.equal(await run("!points.a && !points.b && result.hidden && document.querySelector('#share').hidden && document.querySelector('#clear').hidden && location.hash==='' "),true);
    assert.equal(await panelWidth(),idleWidth,'panel shrinks again after Reset');
    if(!process.env.UI_URL){
-    assert.deepEqual(await run("[...document.querySelectorAll('#route-details > .tabs .route-key')].map(e=>e.id==='add-point'?'+':e.textContent)"),['A','B','+']);
+    assert.deepEqual(await run("[...document.querySelectorAll('#route-details > .tabs .route-key:not([hidden])')].map(e=>e.id==='add-point'?'+':e.textContent)"),['A','+']);
     await run("point('a',{lat:55.77,lng:49.02});point('b',{lat:55.79,lng:49.08});window.legs=[];window.realFetch=window.fetch;window.fetch=(url,options)=>{const u=new URL(url,location.href);if(u.pathname!=='/api/route')return realFetch(url,options);const q=u.searchParams;const coords=['alat','alon','blat','blon'].map(k=>Number(q.get(k)));legs.push(coords);return Promise.resolve(new Response(JSON.stringify({Route:[coords.slice(0,2),coords.slice(2)],DistanceM:1250,Locks:['test']})))};route()");
     assert.equal(await run("snapshot.distanceM"),1250);
     const colors=()=>run("keys.map(k=>[getComputedStyle(byId('pick-'+k).querySelector('.letter')).backgroundColor,pins[k]?getComputedStyle(pins[k].getElement().querySelector('.map-point')).backgroundColor:null])");
@@ -670,13 +675,19 @@ try{
     assert.equal(await run("!roadEnabled && byId('road-panel').hidden"),true);
     await tap('#quick-marks',mobile);
     assert.equal(await run("marksEnabled && marksEnabledInput.checked && !byId('marks-controls').hidden && byId('quick-marks').getAttribute('aria-pressed')==='true'"),true);
-    assert.equal(await run("routeDetails.contains(byId('marks-controls')) && byId('mark-current').getClientRects().length>0"),true,'marker controls belong to the route panel');
+    const markControls=()=>run("[...byId('marks-controls').querySelectorAll('.mark-choice')].filter(e=>e.getClientRects().length).map(e=>e.id)");
+    assert.deepEqual(await markControls(),['mark-add'],'the empty marks section shows just plus');
+    await tap('#mark-add',mobile);
+    assert.equal(await run("byId('mark-add').getAttribute('aria-pressed')"),'true','plus is selected even for the first mark');
+    await tap('#mark-add',mobile);
+    assert.equal(await run("markPlacing"),false,'a second tap cancels first-mark placement');
     await tap('#mark-add',mobile);
     await run("map.fire('click',{latlng:L.latLng(55.8,49.12)});true");
     assert.equal(await run("byId('mark-dialog').open && mapMarks.length===0 && !snapshot"),true);
     await input('mark-label','<b>Лагерь</b>');
     await tap('#mark-save',mobile);
     await until("!byId('mark-dialog').open && mapMarks.length===1");
+    assert.deepEqual(await markControls(),['mark-1','mark-add']);
     assert.equal(await run("document.querySelector('.map-note-label').textContent"),'<b>Лагерь</b>');
     assert.equal(await run("(()=>{const r=document.querySelector('.map-note-label').getBoundingClientRect();return r.width>65&&r.height<38})()"),true,'short marker labels are horizontal');
     assert.equal(await run("(()=>{const original=mapMarks[0].label;mapMarks[0].label='Длинная подпись для проверки переноса слов на карте';renderMapMarks();const r=document.querySelector('.map-note-label').getBoundingClientRect();mapMarks[0].label=original;renderMapMarks();return r.width<=160&&r.width>65&&r.height>=38})()"),true,'long marker labels wrap at the width limit');
@@ -713,7 +724,7 @@ try{
     assert.equal(await run("roadPoints.a.lat===55.81 && mapMarks[0].lat===55.82"),true);
     await tap('#pick-a',mobile);
     await run("map.fire('click',{latlng:L.latLng(55.78,49.02)});true");
-    assert.equal(await run("points.a.lat===55.78 && !roadPoints.b && mapMarks[1].lat===55.84"),true);
+    assert.equal(await run("points.a.lat===55.78 && byId('pick-b').getClientRects().length===1 && !roadPoints.b && mapMarks[1].lat===55.84"),true);
     await tap('#pick-b',mobile);
     await run("map.fire('click',{latlng:L.latLng(55.85,49.15)});true");
     assert.equal(await run("active===null && !points.b"),true);
@@ -741,6 +752,8 @@ try{
     await run("marksLayer.getLayers()[0].fire('click');true");
     await tap('#mark-delete',mobile);
     await until("mapMarks.length===0 && !byId('mark-dialog').open");
+    if(mobile && await run("routePanel.dataset.collapsed==='true'"))await tap('#route-details-toggle',mobile);
+    assert.deepEqual(await markControls(),['mark-add'],'deleting the last mark returns to plus only');
    }
    console.log(width+'x'+height+': info, close/focus, zoom, favicon, route, trip estimates and reset OK');
   }

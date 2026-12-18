@@ -108,6 +108,7 @@
 /* Keep letter controls square and wrap additional stops on narrow screens. */
 #extra-points,#road-extra{display:contents}
 .tabs .route-key{flex:0 0 44px;width:44px;padding:0}
+.tabs .route-key[hidden]{display:none}
 .add-route-point:disabled{opacity:.5;cursor:default}
 .add-route-point svg{display:block}
 

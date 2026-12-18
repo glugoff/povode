@@ -26,8 +26,7 @@ function markColor(i:number){
 }
 function syncMarkSelection(){
  const adding=markPlacing&&markTarget===null;
- byId('mark-current').setAttribute('aria-pressed',String(adding&&mapMarks.length===0));
- byId('mark-add').setAttribute('aria-pressed',String(adding&&mapMarks.length>0));
+ byId('mark-add').setAttribute('aria-pressed',String(adding));
  mapMarks.forEach((mark,i)=>{
   const selected=markPlacing&&mark===markTarget;
   document.getElementById('mark-'+(i+1))?.setAttribute('aria-pressed',String(selected));
@@ -48,7 +47,6 @@ function cancelMarkPlacement(){if(markPlacing)setMarkPlacement(false)}
 function renderMapMarks(){
  marksLayer.clearLayers();markPins.clear();
  const list=byId('mark-stops');list.replaceChildren();
- byId('mark-current').hidden=mapMarks.length>0;
  (byId('mark-add') as HTMLButtonElement).disabled=mapMarks.length>=MARK_LIMIT;
  if(!marksEnabled)return;
  mapMarks.forEach((mark,i)=>{
@@ -107,8 +105,8 @@ function bindMarksControls(){
  marksLayer=L.layerGroup().addTo(map);
  const dialog=byId('mark-dialog') as HTMLDialogElement;
  const input=byId('mark-label') as HTMLInputElement;
- const add=()=>{if(mapMarks.length<MARK_LIMIT)setMarkPlacement(true)};
- for(const id of ['mark-add','mark-current'])byId(id).onclick=()=>{if(!deselectIfPressed(byId(id)))add()};
+ const add=byId('mark-add');
+ add.onclick=()=>{if(!deselectIfPressed(add)&&mapMarks.length<MARK_LIMIT)setMarkPlacement(true)};
  input.oninput=()=>input.setCustomValidity('');
  byId('mark-form').onsubmit=event=>{
   event.preventDefault();
