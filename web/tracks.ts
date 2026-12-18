@@ -46,22 +46,13 @@ function renderTrackList(){
  const list=byId('track-list');
  list.replaceChildren();
  for(const t of tracks){
-  const item=document.createElement('li');
-  item.dataset.track=String(t.id);
-  const view=document.createElement('button');view.type='button';view.className='track-view';
-  view.title='Показать на карте: '+t.name;
-  const dot=document.createElement('span');dot.className='track-dot';dot.style.backgroundColor=t.color;dot.setAttribute('aria-hidden','true');
-  const name=document.createElement('span');name.className='track-label';name.textContent=t.name;
-  const dist=document.createElement('span');dist.className='track-length';dist.textContent=trackDistance(t.meters);
-  view.append(dot,name,dist);view.onclick=()=>fitTracks([t]);
-  const edit=document.createElement('button');edit.type='button';edit.className='track-edit';
-  edit.innerHTML=pencilIcon;
-  edit.setAttribute('aria-label','Редактировать трек: '+t.name);edit.title='Изменить название и цвет';
-  edit.onclick=()=>editTrack(t,edit);
-  const remove=document.createElement('button');remove.type='button';remove.className='track-delete';remove.textContent='×';
-  remove.setAttribute('aria-label','Удалить трек: '+t.name);remove.title='Удалить трек';
-  remove.onclick=()=>{removeTrack(t);renderTrackList();byId('track-draw').focus({preventScroll:true})};
-  item.append(view,edit,remove);list.append(item);
+  const {item}=mapObjectRow(
+   t.name,t.color,'трек','Показать на карте: '+t.name,
+   ()=>fitTracks([t]),trigger=>editTrack(t,trigger),
+   ()=>{removeTrack(t);renderTrackList();byId('track-draw').focus({preventScroll:true})},
+   trackDistance(t.meters),
+  );
+  item.dataset.track=String(t.id);list.append(item);
  }
  syncTracksPanel();
 }

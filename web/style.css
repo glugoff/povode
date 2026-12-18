@@ -234,19 +234,15 @@
 .marks-controls button:disabled{opacity:.5;cursor:default}
 .marks-controls{margin-top:8px;padding-top:7px;border-top:1px solid #e4eeec}
 .marks-controls .route-heading{color:#822f52}
-#mark-stops{display:contents}
-.tabs .mark-choice{flex:0 0 44px;width:44px;padding:0}
-.tabs .mark-choice[hidden]{display:none}
-.marks-controls .tabs button[aria-pressed=true]{background:#f8e4ed;box-shadow:inset 0 0 0 1px #c389a1}
 .marks-status{margin:5px 0 0;contain:inline-size;overflow-wrap:anywhere;color:#742943;font-size:12px}
 .map-note-dot.is-selected{outline:2px solid var(--mark-tone,#963458);outline-offset:2px}
 .mark-placement.leaflet-grab,.mark-placement .leaflet-interactive{cursor:crosshair}
-.map-note-dot,.mark-key{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--mark-tone,#963458);color:#fff;font-size:12px;font-weight:700}
+.map-note-dot{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--mark-tone,#963458);color:#fff;font-size:12px;font-weight:700}
 /* Add and remove buttons are neutral actions, not colored point chips. */
-.panel .tabs :is(.add-route-point,.remove-route-point,#mark-add){color:#575757;background:#f0f0f0}
-.panel .tabs :is(.add-route-point,.remove-route-point,#mark-add):hover:not(:disabled){background:#e5e5e5}
-.panel .tabs #mark-add[aria-pressed=true]{background:#dedede;box-shadow:inset 0 0 0 1px #8e8e8e}
-.panel .tabs :is(.add-route-point,.remove-route-point,#mark-add)>:is(.letter,.mark-key){color:inherit;background:transparent;border:0}
+.panel .tabs :is(.add-route-point,.remove-route-point){color:#575757;background:#f0f0f0}
+.panel .tabs :is(.add-route-point,.remove-route-point):hover:not(:disabled){background:#e5e5e5}
+.panel .tabs :is(.add-route-point,.remove-route-point)>.letter,
+#road-panel .tabs :is(.add-route-point,.remove-route-point)>.letter{color:inherit;background:transparent;border:0}
 .map-note-dot{width:24px;height:24px;border:2px solid #fff;box-shadow:0 2px 6px #0004}
 .leaflet-tooltip.map-note-label{width:max-content;white-space:normal;overflow-wrap:anywhere;max-width:min(160px,36vw);color:#742943;border-color:#dfaabd;font-weight:600;pointer-events:none}
 #object-dialog{width:min(23rem,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;touch-action:manipulation;padding:16px 18px;border:1px solid #e4eeec;border-radius:17px;color:#172e35;background:#fff;box-shadow:0 12px 42px #12303d36}
@@ -279,9 +275,9 @@
 .track-actions button:disabled{opacity:.5}
 #track-undo,#track-share,.track-delete{min-width:44px}
 #track-share:not([hidden]){display:grid;place-items:center}
-#track-list{list-style:none;padding:0;margin:6px 0 0;max-height:min(190px,32vh);overflow:auto;overscroll-behavior:contain}
-#track-list:empty,#track-status:empty{margin:0}
-#track-list li{display:flex;gap:4px;align-items:center;margin-top:3px}
+.map-object-list{list-style:none;padding:0;margin:6px 0 0;max-height:min(190px,32vh);overflow:auto;overscroll-behavior:contain}
+.map-object-list:empty,#track-status:empty{margin:0}
+.map-object-list li{display:flex;gap:4px;align-items:center;margin-top:3px}
 .track-view{display:flex;flex:1;align-items:center;gap:6px;min-width:0;padding:4px 7px;text-align:left}
 .track-dot{flex:none;width:9px;height:9px;border-radius:50%}
 .track-label{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -290,12 +286,12 @@
 #track-status{font-size:12px;margin:6px 0 0;contain:inline-size;overflow-wrap:anywhere}
 
 @media (min-width:601px){
- .panel:has(#tracks-panel:not([hidden])){display:flex;flex-direction:column;max-height:60dvh}
- .panel:has(#tracks-panel:not([hidden])) #route-details{display:block;min-height:0;overflow:auto;overscroll-behavior:contain}
- .panel:has(#tracks-panel:not([hidden])) .quick-modes{flex:none}
+ .panel:has(:is(#tracks-panel,#marks-controls):not([hidden])){display:flex;flex-direction:column;max-height:60dvh}
+ .panel:has(:is(#tracks-panel,#marks-controls):not([hidden])) #route-details{display:block;min-height:0;overflow:auto;overscroll-behavior:contain}
+ .panel:has(:is(#tracks-panel,#marks-controls):not([hidden])) .quick-modes{flex:none}
 }
 
 .track-edit{display:grid;place-items:center;min-width:44px;padding:0;color:#52686f}
 #object-save{margin-left:auto;background:#075d66;color:#fff;font-weight:650}
 
-#mark-edit[hidden]{display:none}
+.marks-controls .track-actions button[aria-pressed=true],.marks-controls .track-view[aria-pressed=true]{color:#822f52;background:#f8e4ed;box-shadow:inset 0 0 0 1px #c389a1}

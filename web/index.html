@@ -88,13 +88,11 @@
     </section>
     <section id="marks-controls" class="marks-controls" aria-labelledby="marks-heading" hidden>
       <h2 class="route-heading" id="marks-heading">Метки</h2>
-      <div class="tabs">
-        <div id="mark-stops"></div>
-        <button id="mark-edit" type="button" class="track-edit" title="Изменить название и цвет метки" aria-label="Редактировать выбранную метку" hidden></button>
-        <button id="mark-remove" type="button" class="mark-choice remove-route-point" aria-label="Удалить последнюю метку" title="Удалить последнюю метку" hidden><span class="mark-key"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h8"/></svg></span></button>
-        <button id="mark-add" type="button" class="mark-choice" aria-label="Добавить метку" aria-pressed="false" title="Добавить метку"><span class="mark-key"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h8M8 4v8"/></svg></span></button>
+      <div class="track-actions">
+        <button id="mark-add" type="button" class="mark-choice" aria-pressed="false">Добавить</button>
       </div>
       <p id="marks-status" class="marks-status" role="status" hidden></p>
+      <ul id="mark-stops" class="map-object-list"></ul>
     </section>
     <section id="tracks-panel" aria-labelledby="tracks-heading" hidden>
       <h2 class="route-heading" id="tracks-heading">Треки</h2>
@@ -106,7 +104,7 @@
         <input id="track-files" type="file" accept=".gpx,.kml,.geojson,.json" multiple hidden>
       </div>
       <p id="track-status" role="status"></p>
-      <ul id="track-list"></ul>
+      <ul id="track-list" class="map-object-list"></ul>
     </section>
     <p id="share-toast" role="status"></p>
     <p id="status" role="status" aria-live="polite"></p>
@@ -134,7 +132,7 @@
     <h2>Треки</h2>
     <p>Готовые треки, метки и маршруты остаются на виду при смене режима. Незаконченные точки маршрута при уходе из его режима убираются. Открой «Треки» внизу слева. Нажми «Рисовать», поставь точки на карте и нажми «Готово». «Загрузить» открывает GPX, KML и GeoJSON прямо в браузере. Треков может быть несколько. Нажми на название, чтобы найти трек на карте. Карандаш меняет название и цвет, «×» удаляет трек. При «Поделиться» треки сохраняются в ссылке вместе с маршрутом или отдельно. Сами файлы на сервер не отправляются.</p>
     <h2>Метки</h2>
-    <p>Нажми «Метки» внизу слева и выбери место на карте. Для следующей метки нажми «+». Кнопка «−» удаляет последнюю добавленную метку. Чтобы перенести метку, выбери её цветной кружок в плашке и нажми новое место на карте. Нажми на метку на карте или выбери её в плашке и нажми карандаш, чтобы изменить название и цвет.</p>
+    <p>Нажми «Метки» внизу слева и выбери место на карте. Для следующей метки нажми «Добавить». У каждой метки в списке есть карандаш для названия и цвета и «×» для удаления. Чтобы перенести метку, выбери её название и нажми новое место на карте. Тап по самой метке открывает редактор.</p>
     <h2>Как поделиться</h2>
     <p>После расчёта нажми значок справа от расстояния. Ссылка скопируется в буфер обмена. По ней любой сможет открыть маршрут, расчёты, треки и включённые метки. Сам по себе расчёт не сохраняется.</p>
     <h2>Где работает</h2>

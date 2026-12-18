@@ -40,7 +40,6 @@ function markColor(i:number,color?:MarkColor){
 function syncMarkSelection(){
  const adding=markPlacing&&markTarget===null;
  byId('mark-add').setAttribute('aria-pressed',String(adding));
- byId('mark-edit').hidden=!markPlacing||!markTarget;
  mapMarks.forEach((mark,i)=>{
   const selected=markPlacing&&mark===markTarget;
   document.getElementById('mark-'+(i+1))?.setAttribute('aria-pressed',String(selected));
@@ -63,17 +62,20 @@ function renderMapMarks(){
  marksLayer.clearLayers();markPins.clear();
  const list=byId('mark-stops');list.replaceChildren();
  (byId('mark-add') as HTMLButtonElement).disabled=mapMarks.length>=MARK_LIMIT;
- byId('mark-remove').hidden=mapMarks.length===0;
  if(!marksEnabled)return;
  mapMarks.forEach((mark,i)=>{
   const number=String(i+1), color=markColor(i,mark.color);
   const dot=document.createElement('span');
   dot.className='map-note-dot';dot.textContent=number;dot.style.setProperty('--mark-tone',color);
-  const button=document.createElement('button');button.type='button';button.className='mark-choice';button.id='mark-'+number;
-  button.title=mark.label;button.setAttribute('aria-label','Выбрать метку '+number+': '+mark.label);
-  const chip=dot.cloneNode(true) as HTMLElement;chip.className='mark-key';chip.setAttribute('aria-hidden','true');
-  button.append(chip);button.onclick=()=>{if(!deselectIfPressed(button))setMarkPlacement(true,mark)};
-  list.append(button);
+  const {item,view}=mapObjectRow(
+   mark.label,color,'метка','Выбрать для переноса: '+mark.label,
+   ()=>{if(!deselectIfPressed(view))setMarkPlacement(true,mark)},
+   trigger=>editMapMark(mark,mark,trigger),
+   ()=>{removeMapMark(mark);markEditorFallback().focus({preventScroll:true})},
+  );
+  view.id='mark-'+number;view.classList.add('mark-choice');
+  view.setAttribute('aria-label','Выбрать метку '+number+': '+mark.label);
+  list.append(item);
   const label=document.createElement('span');
   label.textContent=mark.label;label.style.color=color;
   const pin=L.marker([mark.lat,mark.lng],{draggable:true,autoPan:true,bubblingMouseEvents:false,
@@ -132,16 +134,6 @@ function removeMapMark(mark:MapMark){
 }
 function bindMarksControls(){
  marksLayer=L.layerGroup().addTo(map);
- const edit=byId('mark-edit');
- edit.innerHTML=pencilIcon;
- edit.onclick=()=>{if(markTarget)editMapMark(markTarget,markTarget,edit)};
- const add=byId('mark-add'), remove=byId('mark-remove');
- remove.onclick=()=>{
-  const last=mapMarks[mapMarks.length-1];
-  if(!last)return;
-  removeMapMark(last);
-  const target=!remove.hidden?remove:mapMode==='marks'?add:byId('quick-marks');
-  target.focus({preventScroll:true});
- };
+ const add=byId('mark-add');
  add.onclick=()=>{if(!deselectIfPressed(add)&&mapMarks.length<MARK_LIMIT)setMarkPlacement(true)};
 }

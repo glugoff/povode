@@ -71,3 +71,22 @@ function bindObjectEditor(){
   target?.focus({preventScroll:true});
  });
 }
+
+function mapObjectRow(name:string,color:string,kind:'метка'|'трек',description:string,action:()=>void,editAction:(button:HTMLButtonElement)=>void,removeAction:()=>void,distance?:string){
+ const item=document.createElement('li');
+ const view=document.createElement('button');view.type='button';view.className='track-view';view.title=description;
+ const dot=document.createElement('span');dot.className='track-dot';dot.style.backgroundColor=color;dot.setAttribute('aria-hidden','true');
+ const label=document.createElement('span');label.className='track-label';label.textContent=name;
+ view.append(dot,label);view.onclick=action;
+ if(distance!==undefined){
+  const dist=document.createElement('span');dist.className='track-length';dist.textContent=distance;view.append(dist);
+ }
+ const edit=document.createElement('button');edit.type='button';edit.className='track-edit';edit.innerHTML=pencilIcon;
+ const noun=kind==='метка'?'метку':'трек';
+ edit.title='Изменить название и цвет';edit.setAttribute('aria-label','Редактировать '+noun+': '+name);
+ edit.onclick=()=>editAction(edit);
+ const remove=document.createElement('button');remove.type='button';remove.className='track-delete';remove.textContent='×';
+ remove.title='Удалить '+noun;remove.setAttribute('aria-label',remove.title+': '+name);
+ remove.onclick=removeAction;item.append(view,edit,remove);
+ return {item,view};
+}

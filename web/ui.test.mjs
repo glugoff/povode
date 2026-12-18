@@ -412,7 +412,7 @@ try{
     assert.equal(await run("!trackEach && !appliedDouble && !appliedTrip.fuel.enabled && !appliedTrip.speed.enabled && !!snapshot && tracks[0].parts[0].length===3 && document.querySelectorAll('.track-total').length===1"),true,'reset preserves both geometries and restores default options');
     assert.equal(await run("!drawingTrack && tracks[0].parts[0].length===3"),true,'opening shared ruler geometry does not turn on measurement');
     if(await run("mapMode!=='tracks'"))await tap('#quick-tracks',mobile);
-    await tap('.track-delete',mobile);
+    await tap('#track-list .track-delete',mobile);
     assert.equal(await run("!drawingTrack && tracks.length===0 && !document.querySelector('.track-total') && !!snapshot"),true);
     await tap('#quick-tracks',mobile);
     await rpc('Page.navigate',{url:'about:blank'});
@@ -564,7 +564,7 @@ try{
       assert.equal(await run("appliedTrip.fuel.value==='12' && appliedFuelPrice==='55' && appliedDouble"),true);
      }
      if(await run("mapMode!=='tracks'"))await tap('#quick-tracks',mobile);
-     await tap('.track-delete',mobile);
+     await tap('#track-list .track-delete',mobile);
      await tap('#quick-tracks',mobile);
      await tap('#trip-reset',mobile);
      await tap('#road-trip-reset',mobile);
@@ -687,7 +687,7 @@ try{
    }
    if(!process.env.UI_URL){
     assert.equal(await run("!marksEnabled && byId('marks-controls').hidden && byId('road-panel').hidden"),true);
-    const actionColors=await run("['add-point','road-add','mark-add','remove-point','road-remove','mark-remove'].map(id=>{const el=byId(id);return [getComputedStyle(el).color,getComputedStyle(el).backgroundColor,getComputedStyle(el.firstElementChild).backgroundColor]})");
+    const actionColors=await run("['add-point','road-add','remove-point','road-remove'].map(id=>{const el=byId(id);return [getComputedStyle(el).color,getComputedStyle(el).backgroundColor,getComputedStyle(el.firstElementChild).backgroundColor]})");
     for(const [color,background,chip] of actionColors){
      assert.equal(color,'rgb(87, 87, 87)','add and remove glyphs are neutral gray in every mode');
      assert.equal(background,'rgb(240, 240, 240)','add and remove buttons have a common gray surface');
@@ -700,19 +700,19 @@ try{
     await tap('#quick-marks',mobile);
     assert.equal(await run("marksEnabled && marksEnabledInput.checked && !byId('marks-controls').hidden && byId('quick-marks').getAttribute('aria-pressed')==='true'"),true);
     const markControls=()=>run("[...byId('marks-controls').querySelectorAll('.mark-choice')].filter(e=>e.getClientRects().length).map(e=>e.id)");
-    assert.deepEqual(await markControls(),['mark-add'],'the empty marks section shows just plus');
+    assert.deepEqual(await markControls(),['mark-add'],'the empty marks section has only Add');
     assert.equal(await run("markPlacing && markTarget===null && byId('mark-add').getAttribute('aria-pressed')==='true' && document.activeElement===byId('mark-add')"),true,'opening marks immediately focuses plus and arms placement');
     await tap('#mark-add',mobile);
     assert.equal(await run("markPlacing"),false,'tapping the selected plus cancels placement');
     await tap('#quick-marks',mobile);
-    assert.equal(await run("mapMode===null && !markPlacing"),true);
-    await tap('#quick-marks',mobile);
+    assert.equal(await run("mapMode==='marks' && markPlacing && markTarget===null && document.activeElement===byId('mark-add')"),true,'the mode icon rearms Add after cancellation');
     await run("map.fire('click',{latlng:L.latLng(55.8,49.12)});true");
     assert.equal(await run("byId('object-dialog').open && mapMarks.length===0 && !snapshot"),true);
     await input('object-name','<b>Лагерь</b>');
     await tap('#object-save',mobile);
     await until("!byId('object-dialog').open && mapMarks.length===1");
-    assert.deepEqual(await markControls(),['mark-1','mark-remove','mark-add']);
+    assert.deepEqual(await markControls(),['mark-add','mark-1']);
+    assert.equal(await run("byId('mark-stops').querySelector('.track-edit')!==null && byId('mark-stops').querySelector('.track-delete')!==null && !byId('marks-controls').querySelector('input[type=file]')"),true,'marks use editable list rows like tracks, without file upload');
     const placed=await run("JSON.stringify(mapMarks[0])");
     assert.equal(await run("!markPlacing && markTarget===null && byId('mark-1').getAttribute('aria-pressed')==='false'"),true,'saving clears the marker selection');
     await run("map.fire('click',{latlng:L.latLng(55.84,49.16)});true");
@@ -730,7 +730,7 @@ try{
     assert.equal(await run("markPlacing && markTarget===null && mapMarks.length===1"),true,'entering with existing marks still selects Add without moving them');
     await run("marksLayer.getLayers()[0].fire('click');true");
     assert.equal(await run("byId('object-dialog').open && !byId('object-delete').hidden"),true);
-    const markTone=()=>run("getComputedStyle(byId('mark-1').querySelector('.mark-key')).backgroundColor");
+    const markTone=()=>run("getComputedStyle(byId('mark-1').querySelector('.track-dot')).backgroundColor");
     const autoTone=await markTone();
     await tap('#object-color-toggle',mobile);
     assert.equal(await run("!byId('object-palette').hidden && byId('object-palette').querySelectorAll('button').length===7 && byId('object-color-auto').getAttribute('aria-pressed')==='true'"),true);
@@ -757,10 +757,10 @@ try{
     await input('object-name','Вторая метка');
     await tap('#object-save',mobile);
     await until("mapMarks.length===2 && !byId('object-dialog').open");
-    assert.equal(await run("(()=>{const chips=[...document.querySelectorAll('#mark-stops .mark-key')].map(e=>getComputedStyle(e).backgroundColor), dots=[...markPins.values()].map(p=>getComputedStyle(p.getElement().querySelector('.map-note-dot')).backgroundColor); return new Set(chips).size===2 && chips.join(',')===dots.join(',')})()"),true,'each marker has a distinct color shared with its button');
+    assert.equal(await run("(()=>{const chips=[...document.querySelectorAll('#mark-stops .track-dot')].map(e=>getComputedStyle(e).backgroundColor), dots=[...markPins.values()].map(p=>getComputedStyle(p.getElement().querySelector('.map-note-dot')).backgroundColor); return new Set(chips).size===2 && chips.join(',')===dots.join(',')})()"),true,'each marker has a distinct color shared with its button');
     await tap('#mark-1',mobile);
     assert.deepEqual(await run("[...document.querySelectorAll('.route-key[aria-pressed=true],.mark-choice[aria-pressed=true]')].map(e=>e.id)"),['mark-1']);
-    await tap('#mark-edit',mobile);
+    await tap('#mark-stops .track-edit',mobile);
     assert.equal(await run("byId('object-dialog').open && byId('object-name').value==='Стоянка' && byId('object-name').maxLength===60"),true,'a selected mark opens the common editor by pencil');
     await tap('#object-dialog .about-close',mobile);
     await until("!byId('object-dialog').open");
@@ -782,9 +782,9 @@ try{
     assert.equal(await run("active===null && !points.b"),true);
     await tap('#quick-road',mobile);
     const previousMark=await run("JSON.stringify(mapMarks[0])");
-    await tap('#mark-remove',mobile);
+    await tap('#mark-stops li:last-child .track-delete',mobile);
     await until("mapMarks.length===1 && !byId('object-dialog').open");
-    assert.equal(await run("JSON.stringify(mapMarks[0])"),previousMark,'minus only removes the most recently added mark');
+    assert.equal(await run("JSON.stringify(mapMarks[0])"),previousMark,'deleting the last row preserves the other mark');
     if(process.env.UI_SHARE==='1'){
      await run("point('a',{lat:55.7865763,lng:48.9850545});point('b',{lat:55.7865178,lng:49.0273284});route()");
      await until("!!snapshot");
@@ -807,9 +807,9 @@ try{
     await tap('#object-delete',mobile);
     await until("mapMarks.length===0 && !byId('object-dialog').open");
     if(mobile && await run("routePanel.dataset.collapsed==='true'"))await tap('#route-details-toggle',mobile);
-    assert.equal(await run("byId('mark-remove').hidden"),true,'minus hides after the last mark is removed');
+    assert.equal(await run("byId('mark-stops').children.length"),0,'no rows remain after deleting the last mark');
     if(await run("byId('marks-controls').hidden"))await tap('#quick-marks',mobile);
-    assert.deepEqual(await markControls(),['mark-add'],'deleting the last mark returns to plus only');
+    assert.deepEqual(await markControls(),['mark-add'],'deleting the last mark leaves just Add');
    }
    if(!process.env.UI_URL){
     await rpc('Page.navigate',{url:'about:blank'});
@@ -863,7 +863,7 @@ try{
     assert.equal(await run("keys.length===2 && !!snapshot && !!line && !byId('water-panel').hidden"),true,'an unfinished extra stop is discarded without clearing the finished route');
     await tap('#clear',mobile);
     await tap('#quick-tracks',mobile);
-    await tap('.track-delete',mobile);
+    await tap('#track-list .track-delete',mobile);
     assert.equal(await run("tracks.length===5 && tracks[0].name==='Трек 2'"),true,'a single track can be removed without clearing the others');
     await tap('#track-list .track-edit',mobile);
     await input('object-name','Не сохранять');
@@ -881,7 +881,7 @@ try{
     await tap('#object-save',mobile);
     await until("!byId('object-dialog').open && tracks[0].name==='Пеший трек'");
     assert.equal(await run("tracks[0].preset==='blue' && tracks[0].layer.getLayers()[0].options.color==='#315a93'"),true,'the line uses the selected color');
-    assert.equal(await run("document.querySelector('.track-label').textContent"),'Пеший трек');
+    assert.equal(await run("document.querySelector('#track-list .track-label').textContent"),'Пеший трек');
     if(process.env.UI_SHARE==='1'){
      await run("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{write:async i=>{window.trackLink=await (await i[0].getType('text/plain')).text()}}});true");
      await tap('#track-share',mobile);
