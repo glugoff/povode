@@ -24,9 +24,6 @@
   <button type="button" id="trip-settings" class="map-control" title="Расчёт поездки" aria-label="Расчёт поездки" aria-haspopup="dialog" aria-controls="trip-dialog" aria-expanded="false" data-active="false" hidden>
     <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="m10 3-.6 2.4-1.8 1-2.4-.7L3.3 9l1.8 1.7v2.6L3.3 15l1.9 3.3 2.4-.7 1.8 1L10 21h4l.6-2.4 1.8-1 2.4.7 1.9-3.3-1.8-1.7v-2.6L20.7 9l-1.9-3.3-2.4.7-1.8-1L14 3z"/><circle cx="12" cy="12" r="3"/></svg>
   </button>
-  <button type="button" id="ruler" class="map-control" title="Линейка: измерить по прямой" aria-label="Линейка" aria-pressed="false" hidden>
-    <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="8" width="19" height="8" rx="1.5" transform="rotate(-45 12 12)"/><path d="m7 13 2 2m1-5 2 2m1-5 2 2"/></svg>
-  </button>
   <button type="button" id="locate" class="map-control" title="Центрировать карту на мой район" aria-label="Где я" hidden><svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="7" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
   <section class="panel" aria-label="Маршрут">
     <div class="route-overview">
@@ -41,6 +38,7 @@
       <small id="overview-credit" hidden><a href="https://routing.openstreetmap.de/about.html">OSRM / FOSSGIS</a></small>
     </div>
     <div id="route-details">
+    <section id="water-panel" aria-label="Маршрут по воде" hidden>
     <div class="route-title"><h2 class="route-heading water-heading">По воде</h2><button type="button" id="trip-round" class="trip-round" aria-pressed="false" aria-label="Туда-обратно по воде" title="Туда-обратно по воде" hidden><span>×2</span></button></div>
     <div class="tabs">
       <button type="button" id="pick-a" class="route-key" aria-label="Точка A" aria-pressed="true"><span class="letter" data-role="start">A</span></button>
@@ -60,6 +58,7 @@
       </div>
       <button type="button" id="trip-reset" class="trip-result-reset" title="Отключить дополнительные расчёты" aria-label="Отключить дополнительные расчёты"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
+    </section>
     <section id="road-panel" aria-label="Маршрут по дорогам" hidden>
       <div class="route-title"><h2 class="route-heading road-heading">По дорогам</h2><button type="button" id="road-trip-round" class="trip-round" aria-pressed="false" aria-label="Туда-обратно по дорогам" title="Туда-обратно по дорогам" hidden><span>×2</span></button></div>
       <div class="tabs">
@@ -100,8 +99,12 @@
     <p id="notice" role="status" hidden></p>
     </div>
     <div class="quick-modes" aria-label="Режимы карты">
-      <button id="quick-road" type="button" aria-pressed="false">Авто</button>
-      <button id="quick-marks" type="button" aria-pressed="false">Метки</button>
+      <button id="quick-water" type="button" title="По воде" aria-label="По воде" aria-pressed="false"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 12c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 17c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/></svg></button>
+      <button id="quick-road" type="button" title="По дорогам" aria-label="По дорогам" aria-pressed="false"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 11 1.6-4.3A1 1 0 0 1 7.5 6h9a1 1 0 0 1 .9.7L19 11M5 17v2m14-2v2"/><rect x="3.5" y="11" width="17" height="6" rx="2"/><path d="M7 14h1m8 0h1"/></svg></button>
+      <button id="quick-marks" type="button" title="Метки" aria-label="Метки" aria-pressed="false"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.4"/></svg></button>
+      <button type="button" id="ruler" title="Линейка: измерить по прямой" aria-label="Линейка" aria-pressed="false">
+    <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="8" width="19" height="8" rx="1.5" transform="rotate(-45 12 12)"/><path d="m7 13 2 2m1-5 2 2m1-5 2 2"/></svg>
+  </button>
     </div>
   </section>
   <dialog id="about-dialog" aria-labelledby="about-title">
@@ -111,13 +114,13 @@
     </div>
     <p>Сервис прикидывает расстояние по рекам и водохранилищам.</p>
     <h2>Как пользоваться</h2>
-    <p>Поставь на карте точку A, затем B. Чтобы продолжить маршрут, нажми «+» и поставь C, D и следующие точки. Нажми на линию, чтобы вставить промежуточную точку. «−» удаляет последнюю точку, оставляя минимум A и B. Сервис сложит расстояния всех участков. На телефоне нажми на плашку с расстоянием, чтобы открыть кнопки точек и расчёты. Точки можно перетаскивать. Если метка рядом с водой, сервис попробует привязать её к воде в пределах 500 м.</p>
+    <p>Выбери режим внизу слева. Для маршрута по воде поставь на карте точку A, затем B. Чтобы продолжить маршрут, нажми «+» и поставь C, D и следующие точки. Нажми на линию, чтобы вставить промежуточную точку. «−» удаляет последнюю точку, оставляя минимум A и B. Сервис сложит расстояния всех участков. На телефоне нажми на плашку с расстоянием, чтобы открыть кнопки точек и расчёты. Точки можно перетаскивать. Если метка рядом с водой, сервис попробует привязать её к воде в пределах 500 м.</p>
     <h2>Топливо и время в пути</h2>
     <p>В настройках укажи расход, цену за литр или среднюю скорость. Время считается без остановок. Кнопка ×2 рядом с маршрутом и галочка в настройках включают итог туда-обратно.</p>
     <h2>По дорогам</h2>
-    <p>Включи автомобильный маршрут в настройках и поставь дорожную точку A, затем B. «+» добавляет следующие точки. Расход и скорость для дорог задаются отдельно. При нажатии «Поделиться» сервис сохраняет точки и настройки. Их сможет открыть любой, у кого есть короткая ссылка. Дорожный маршрут пересчитывается при открытии. Этот замер не заменяет маршрут по воде.</p>
+    <p>Нажми иконку автомобиля внизу слева и поставь дорожную точку A, затем B. «+» добавляет следующие точки. Расход и скорость для дорог задаются отдельно. При нажатии «Поделиться» сервис сохраняет точки и настройки. Их сможет открыть любой, у кого есть короткая ссылка. Дорожный маршрут пересчитывается при открытии. Этот замер не заменяет маршрут по воде.</p>
     <h2>Линейка</h2>
-    <p>Нажми линейку справа и поставь несколько точек. Сумма отрезков появится у последней точки. В настройках можно включить расстояние от начала у каждой точки. Водный маршрут останется на карте. Нажми линейку ещё раз, чтобы убрать замер.</p>
+    <p>Нажми линейку внизу слева и поставь несколько точек. Сумма отрезков появится у последней точки. В настройках можно включить расстояние от начала у каждой точки. Водный маршрут останется на карте. Нажми линейку ещё раз, чтобы убрать замер.</p>
     <h2>Метки</h2>
     <p>Включи «Метки» внизу слева, нажми «+» в плашке и выбери место для новой подписи. Чтобы перенести метку, выбери её цветной кружок в плашке и нажми новое место на карте. Нажми на саму метку на карте, чтобы изменить подпись или удалить её.</p>
     <h2>Как поделиться</h2>

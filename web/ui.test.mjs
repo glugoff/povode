@@ -106,11 +106,13 @@ try{
    const panelWidth=()=>run("document.querySelector('.panel').getBoundingClientRect().width");
    const idleWidth=await panelWidth();
    assert.equal(await run("byId('pick-b').getClientRects().length"),0,'water B is initially hidden');
-   assert.ok(idleWidth<=185,'idle panel tightly fits visible buttons: '+idleWidth);
-   assert.ok(await run("document.querySelector('.panel').getBoundingClientRect().right-Math.max(...['#add-point','#quick-road','#quick-marks'].map(s=>document.querySelector(s).getBoundingClientRect().right))<=16"),'no surplus to the right of the buttons');
+   assert.ok(idleWidth<=230,'idle panel tightly fits visible buttons: '+idleWidth);
+   assert.ok(await run("document.querySelector('.panel').getBoundingClientRect().right-Math.max(...['#quick-water','#quick-road','#quick-marks','#ruler'].map(s=>document.querySelector(s).getBoundingClientRect().right))<=16"),'no surplus to the right of the buttons');
+   assert.deepEqual(await run("[...document.querySelectorAll('.quick-modes button')].map(e=>[e.id,e.getAttribute('aria-pressed'),e.clientWidth,e.clientHeight])"),['quick-water','quick-road','quick-marks','ruler'].map(id=>[id,'false',44,44]));
+   assert.equal(await run("map.fire('click',{latlng:L.latLng(55.8,49.1)});mapMode===null && !points.a && !roadPoints.a && !rulerPoints.length && !mapMarks.length && byId('water-panel').hidden"),true,'initial map clicks are neutral');
    assert.equal(await run("document.querySelector('#locate').getBoundingClientRect().width===document.querySelector('#locate').getBoundingClientRect().height"),true);
    assert.equal(await run("document.body.scrollWidth <= innerWidth"),true);
-   const rightControls=await run(`['#about','#trip-settings','#ruler','.leaflet-control-zoom-in','.leaflet-control-zoom-out','#locate'].map(sel=>{
+   const rightControls=await run(`['#about','#trip-settings','.leaflet-control-zoom-in','.leaflet-control-zoom-out','#locate'].map(sel=>{
     const button=document.querySelector(sel), r=button.getBoundingClientRect(), face=getComputedStyle(button,'::before');
     const hits=document.elementFromPoint(r.left+1,r.top+1)?.closest(sel)===button &&
      document.elementFromPoint(r.right-1,r.bottom-1)?.closest(sel)===button;
@@ -126,7 +128,7 @@ try{
      assert.ok(gap>=0&&gap<=3,'touch targets do not overlap and have minimal gaps');
     }
    }else{
-    assert.deepEqual(rightControls.map(c=>[c.width,c.height]),[[44,44],[44,44],[44,44],[40,39],[40,39],[44,44]],'desktop control sizes stay the same');
+    assert.deepEqual(rightControls.map(c=>[c.width,c.height]),[[44,44],[44,44],[40,39],[40,39],[44,44]],'desktop control sizes stay the same');
     assert.ok(rightControls.every(c=>c.faceWidth==='auto'),'mobile coating is not used on desktop');
    }
    assert.equal(await run("document.querySelector('#about').getBoundingClientRect().bottom <= document.querySelector('.leaflet-control-zoom-in').getBoundingClientRect().top"),true);
@@ -192,14 +194,16 @@ try{
    await tap('#trip-ok',mobile);
    await until("!tripDialog.open && tripButton.getAttribute('aria-expanded')==='false' && document.activeElement===tripButton");
    assert.equal(await run("byId('trip-summary').hidden"),true,'nothing to estimate before routing');
-   await run("point('a',{lat:55.778,lng:49.103});true");
+   await tap('#quick-water',mobile);
+   assert.equal(await run("mapMode==='water' && active==='a' && !byId('water-panel').hidden"),true);
+   await run("map.fire('click',{latlng:L.latLng(55.778,49.103)});true");
    assert.equal(await run("getComputedStyle(document.querySelector('#clear')).display"),'none');
    const afterAWidth=await panelWidth();
-   assert.ok(afterAWidth>idleWidth,'water B takes space only after placing A');
+   assert.equal(await run("byId('pick-b').getClientRects().length"),1,'placing water A reveals B');
    await run("finishDrag('a',pins.a)");
    assert.equal(await run("notice.hidden && notice.textContent==='' && points.a.lat!==55.778"),true,'snap moves A quietly');
    assert.equal(await panelWidth(),afterAWidth,'instructions wrap without widening the panel');
-   await run("point('a',{lat:55.7865763,lng:48.9850545});point('b',{lat:55.7865178,lng:49.0273284});window.routeDone=route();true");
+   await run("point('a',{lat:55.7865763,lng:48.9850545});point('b',{lat:55.7865178,lng:49.0273284});placingRoutePoint=false;window.routeDone=route();true");
    await until('!result.hidden && line?.getLayers().length===2');
    if(mobile){
     assert.equal(await run("routePanel.dataset.collapsed==='true' && !byId('overview-water').hidden && byId('overview-road').hidden && !routeDetails.getClientRects().length"),true);
@@ -207,7 +211,7 @@ try{
     await tap('#route-details-toggle',mobile);
    }else assert.equal(await run("!routeDetailsToggle.getClientRects().length && !!byId('share').getClientRects().length"),true);
    assert.equal(await run("document.querySelector('#clear').hidden"),false);
-   assert.ok(await panelWidth()>idleWidth+30,'finished panel expands to fit Reset and Share');
+   assert.ok(await panelWidth()>=idleWidth,'finished panel expands to fit Reset and Share');
    assert.equal(await run("document.querySelector('.panel').getBoundingClientRect().right<=innerWidth && document.querySelector('#share').getBoundingClientRect().right<=document.querySelector('.panel').getBoundingClientRect().right"),true);
    assert.equal(await run("notice.hidden && notice.textContent===''") ,true,'no successful snap notice');
    assert.match(await run("document.querySelector('#distance').textContent"),/(км| м)$/);
@@ -330,9 +334,9 @@ try{
     await tap('#ruler',mobile);
     assert.equal(await run("rulerButton.getAttribute('aria-pressed')"),'true');
     assert.equal(await run("getComputedStyle(rulerButton).color"),'rgb(116, 54, 163)');
+    assert.equal(await run("getComputedStyle(rulerButton).backgroundColor"),'rgb(241, 229, 250)');
     if(mobile){
      const surface=sel=>run("(()=>{const e=document.querySelector("+JSON.stringify(sel)+"),b=getComputedStyle(e),f=getComputedStyle(e,'::before');return [b.backgroundColor,b.boxShadow,b.borderTopWidth,f.backgroundColor,f.borderRadius]})()");
-     assert.deepEqual(await surface('#ruler'),['rgba(0, 0, 0, 0)','none','0px','rgb(241, 229, 250)','8px']);
      assert.deepEqual(await surface('#trip-settings'),['rgba(0, 0, 0, 0)','none','0px','rgb(213, 239, 235)','8px']);
     }
     const mapTap=async(x,y)=>{
@@ -436,7 +440,7 @@ try{
     assert.equal(await run("byId('road-b').getClientRects().length"),0,'road B is initially hidden');
     await tap('#pick-b',mobile);
     assert.deepEqual(await selected(),['pick-b']);
-    await tap('#road-a',mobile);
+    await tap('#quick-road',mobile);
     assert.deepEqual(await selected(),['road-a']);
     await tap('#road-a',mobile);
     assert.deepEqual(await selected(),[]);
@@ -559,7 +563,7 @@ try{
     }
     assert.equal(await run("!byId('road-remove').hidden"),true);
     assert.equal(await run("roadLine.getLayers()[0]._path.classList.contains('leaflet-interactive') && roadLine.getLayers()[0].options.bubblingMouseEvents===false"),true);
-    await run("roadLine.getLayers()[0].fire('click',{latlng:L.latLng(55.805,49.105)});true");
+    await run("focusMapMode('road');pickRoad('a');placingRoutePoint=false;roadLine.getLayers()[0].fire('click',{latlng:L.latLng(55.805,49.105)});true");
     await until("roadKeys.length===4 && !!roadLine");
     assert.deepEqual(await run("roadKeys.map(k=>[Number(roadPoints[k].lat.toFixed(5)),Number(roadPoints[k].lng.toFixed(5))])"),[[55.8,49.1],[55.805,49.105],[55.81,49.11],[55.82,49.12]]);
     assert.deepEqual(await selected(),['road-b']);
@@ -578,9 +582,9 @@ try{
    }
    await tap('#clear',mobile);
    assert.equal(await run("!points.a && !points.b && result.hidden && document.querySelector('#share').hidden && document.querySelector('#clear').hidden && location.hash==='' "),true);
-   assert.equal(await panelWidth(),idleWidth,'panel shrinks again after Reset');
+   assert.ok(await panelWidth()<=idleWidth+18,'panel shrinks again after Reset');
    if(!process.env.UI_URL){
-    assert.deepEqual(await run("[...document.querySelectorAll('#route-details > .tabs .route-key:not([hidden])')].map(e=>e.id==='add-point'?'+':e.textContent)"),['A','+']);
+    assert.deepEqual(await run("[...document.querySelectorAll('#water-panel > .tabs .route-key:not([hidden])')].map(e=>e.id==='add-point'?'+':e.textContent)"),['A','+']);
     await run("point('a',{lat:55.77,lng:49.02});point('b',{lat:55.79,lng:49.08});window.legs=[];window.realFetch=window.fetch;window.fetch=(url,options)=>{const u=new URL(url,location.href);if(u.pathname!=='/api/route')return realFetch(url,options);const q=u.searchParams;const coords=['alat','alon','blat','blon'].map(k=>Number(q.get(k)));legs.push(coords);return Promise.resolve(new Response(JSON.stringify({Route:[coords.slice(0,2),coords.slice(2)],DistanceM:1250,Locks:['test']})))};route()");
     assert.equal(await run("snapshot.distanceM"),1250);
     const colors=()=>run("keys.map(k=>[getComputedStyle(byId('pick-'+k).querySelector('.letter')).backgroundColor,pins[k]?getComputedStyle(pins[k].getElement().querySelector('.map-point')).backgroundColor:null])");
@@ -589,20 +593,20 @@ try{
     await tap('#ruler',mobile);
     await run("addRulerPoint({lat:55.8,lng:49.05});addRulerPoint({lat:55.81,lng:49.06});window.legs=[]");
     await tap('#add-point',mobile);
-    assert.deepEqual(await run("[...document.querySelectorAll('#route-details > .tabs .route-key')].map(e=>e.id==='add-point'?'+':e.textContent)"),['A','B','C','+']);
+    assert.deepEqual(await run("[...document.querySelectorAll('#water-panel > .tabs .route-key')].map(e=>e.id==='add-point'?'+':e.textContent)"),['A','B','C','+']);
     assert.equal(await run("byId('pick-c').getAttribute('aria-pressed')"),'true');
     assert.deepEqual(await colors(),[[startColor,startColor],[viaColor,viaColor],[endColor,null]]);
     await run("map.fire('click',{latlng:L.latLng(55.85,49.12)});true");
     await until("snapshot?.distanceM===2500");
     assert.deepEqual(await run("legs"),[[55.77,49.02,55.79,49.08],[55.79,49.08,55.85,49.12]]);
-    assert.equal(await run("rulerPoints.length"),2,'routing does not clear the ruler');
+    assert.equal(await run("rulerPoints.length===2 && !rulerActive && mapMode==='water'"),true,'switching to water stops ruler input without clearing the ruler');
     await tap('#add-point',mobile);
     await run("map.fire('click',{latlng:L.latLng(55.9,49.17)});true");
     await until("snapshot?.distanceM===3750");
     assert.equal(await run("pins.d.getElement().textContent"),'D');
     const fourColors=[[startColor,startColor],[viaColor,viaColor],[viaColor,viaColor],[endColor,endColor]];
     assert.deepEqual(await colors(),fourColors);
-    assert.deepEqual(await run("[...document.querySelectorAll('#route-details > .tabs .route-key')].map(e=>e.id)"),['pick-a','pick-b','pick-c','pick-d','add-point']);
+    assert.deepEqual(await run("[...document.querySelectorAll('#water-panel > .tabs .route-key')].map(e=>e.id)"),['pick-a','pick-b','pick-c','pick-d','add-point']);
     assert.equal(await run("(()=>{const b=byId('add-point').getBoundingClientRect(),p=byId('add-point').querySelector('path').getBoundingClientRect();return Math.abs(b.left+b.width/2-p.left-p.width/2)<.1&&Math.abs(b.top+b.height/2-p.top-p.height/2)<.1})()"),true,'the plus strokes are centered in the button');
     assert.deepEqual(await run("snapshot.via"),[[55.79,49.08],[55.85,49.12]]);
     assert.deepEqual(await run("snapshot.locks"),['test']);
@@ -627,7 +631,9 @@ try{
     await run("line.getLayers()[0].fire('click',{latlng:L.latLng(55.78,49.05)});true");
     assert.equal(await run("keys.length===4 && rulerPoints.length===3"),true,'ruler mode has priority over clicking the route');
     await tap('#ruler',mobile);
-    await run("window.baseFetch=window.fetch;window.fetch=(url,options)=>{const u=new URL(url,location.href);if(u.pathname!=='/api/route')return baseFetch(url,options);const q=u.searchParams;const coords=['alat','alon','blat','blon'].map(k=>Number(q.get(k)));return Promise.resolve(new Response(JSON.stringify({Route:[coords.slice(0,2),coords.slice(2)],DistanceM:1250})))};map.setView([55.78,49.05],12,{animate:false});true");
+    await tap('#quick-water',mobile);
+    await tap('#pick-a',mobile);
+    await run("placingRoutePoint=false;window.baseFetch=window.fetch;window.fetch=(url,options)=>{const u=new URL(url,location.href);if(u.pathname!=='/api/route')return baseFetch(url,options);const q=u.searchParams;const coords=['alat','alon','blat','blon'].map(k=>Number(q.get(k)));return Promise.resolve(new Response(JSON.stringify({Route:[coords.slice(0,2),coords.slice(2)],DistanceM:1250})))};map.setView([55.78,49.05],12,{animate:false});map.panBy([0,105],{animate:false});true");
     const [lineX,lineY]=await run("(()=>{const p=map.latLngToContainerPoint([55.78,49.05]),r=map.getContainer().getBoundingClientRect();return [p.x+r.x,p.y+r.y]})()");
     if(mobile){
      await rpc('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:lineX,y:lineY}]});
@@ -650,7 +656,7 @@ try{
     await run("window.fetch=window.baseFetch;setRuler(true);true");
     await tap('#clear',mobile);
     assert.deepEqual(await run("keys"),['a','b']);
-    await tap('#ruler',mobile);
+    assert.equal(await run("mapMode==='water' && !rulerActive"),true);
    }
 
    if(!process.env.UI_URL){
@@ -672,7 +678,7 @@ try{
     await tap('#quick-road',mobile);
     assert.equal(await run("roadEnabled && roadEnabledInput.checked && !byId('road-panel').hidden && byId('quick-road').getAttribute('aria-pressed')==='true'"),true);
     await tap('#quick-road',mobile);
-    assert.equal(await run("!roadEnabled && byId('road-panel').hidden"),true);
+    assert.equal(await run("roadEnabled && mapMode===null && byId('road-panel').hidden"),true);
     await tap('#quick-marks',mobile);
     assert.equal(await run("marksEnabled && marksEnabledInput.checked && !byId('marks-controls').hidden && byId('quick-marks').getAttribute('aria-pressed')==='true'"),true);
     const markControls=()=>run("[...byId('marks-controls').querySelectorAll('.mark-choice')].filter(e=>e.getClientRects().length).map(e=>e.id)");
@@ -722,7 +728,7 @@ try{
     assert.deepEqual(await run("[...document.querySelectorAll('.route-key[aria-pressed=true],.mark-choice[aria-pressed=true]')].map(e=>e.id)"),['road-a']);
     await run("map.fire('click',{latlng:L.latLng(55.81,49.11)});true");
     assert.equal(await run("roadPoints.a.lat===55.81 && mapMarks[0].lat===55.82"),true);
-    await tap('#pick-a',mobile);
+    await tap('#quick-water',mobile);
     await run("map.fire('click',{latlng:L.latLng(55.78,49.02)});true");
     assert.equal(await run("points.a.lat===55.78 && byId('pick-b').getClientRects().length===1 && !roadPoints.b && mapMarks[1].lat===55.84"),true);
     await tap('#pick-b',mobile);

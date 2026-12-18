@@ -35,6 +35,7 @@ function syncMarkSelection(){
  });
 }
 function setMarkPlacement(on:boolean,target:MapMark|null=null,prompt=true){
+ if(on)focusMapMode('marks');
  markPlacing=on;markTarget=on?target:null;
  const status=byId('marks-status');
  status.hidden=!on||!prompt;
@@ -79,8 +80,8 @@ function setMarksEnabled(on:boolean){
  marksEnabled=on;
  byId('marks-controls').hidden=!on;
  if(on)setRouteDetails(true);
- else cancelMarkPlacement();
- renderMapMarks();
+ else{cancelMarkPlacement();if(mapMode==='marks')focusMapMode(null)}
+ renderMapMarks();paintPointSelection();
 }
 function editMapMark(point:P,existing?:MapMark,focus?:HTMLElement){
  const dialog=byId('mark-dialog') as HTMLDialogElement;

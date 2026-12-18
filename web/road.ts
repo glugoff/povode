@@ -57,12 +57,13 @@ function setRoadEnabled(on:boolean){
  if(on===roadEnabled)return;
  roadEnabled=on;
  byId('road-panel').hidden=!on;
- if(on){setRouteDetails(true);pickRoad('a')}
- else{
+ if(!on){
   clearRoad();
   if(roadActive)placingRoutePoint=false;
   pickRoad(null);
+  if(mapMode==='road')focusMapMode(null);
  }
+ paintPointSelection();
 }
 function markRoad(k:RoadKey,p:P){
  roadPoints[k]=p;
@@ -71,7 +72,7 @@ function markRoad(k:RoadKey,p:P){
  const marker=L.marker([p.lat,p.lng],{draggable:true,autoPan:true,alt:'Дороги: точка '+letter,title:'Дороги: точка '+letter,
   icon:L.divIcon({className:'div-point',html:'<span class="map-point road-point" data-role="'+roadRole(k)+'">'+letter+'</span>',iconSize:[32,32],iconAnchor:[16,16]})}).addTo(map);
  roadPins[k]=marker;
- marker.on('dragstart',()=>{invalidateRoad();pickRoad(k)});
+ marker.on('dragstart',()=>{focusMapMode('road');invalidateRoad();pickRoad(k)});
  marker.on('dragend',()=>{if(!roadEnabled||roadPins[k]!==marker)return;roadPoints[k]=map.wrapLatLng(marker.getLatLng());advanceRoad(k,false)});
  byId('road-clear').hidden=false;
  paintPointSelection();
@@ -142,12 +143,12 @@ async function calculateRoad(fit:boolean){
  finally{if(roadPending===current)roadPending=null}
 }
 function selectRoadPoint(k:RoadKey){
- if(!deselectIfPressed(byId('road-'+k)))pickRoad(k);
+ if(!deselectIfPressed(byId('road-'+k))){focusMapMode('road');pickRoad(k)}
 }
 function bindRoadControls(){
- byId('road-add').onclick=addRoadPoint;
- byId('road-remove').onclick=removeRoadStop;
+ byId('road-add').onclick=()=>{focusMapMode('road');addRoadPoint()};
+ byId('road-remove').onclick=()=>{focusMapMode('road');removeRoadStop()};
  byId('road-a').onclick=()=>selectRoadPoint('a');
  byId('road-b').onclick=()=>selectRoadPoint('b');
- byId('road-clear').onclick=()=>{clearRoad();pickRoad('a');byId('road-a').focus({preventScroll:true})};
+ byId('road-clear').onclick=()=>{focusMapMode('road');clearRoad();pickRoad('a');byId('road-a').focus({preventScroll:true})};
 }

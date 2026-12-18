@@ -24,13 +24,14 @@ aboutButton.onclick=()=>aboutDialog.showModal();
 aboutDialog.addEventListener('close',()=>aboutButton.focus({preventScroll:true}));
 mapButton('about');
 mapButton('trip-settings');
-mapButton('ruler');
 L.control.zoom({position:'topright',zoomInTitle:'Приблизить',zoomOutTitle:'Отдалить'}).addTo(map);
 mapButton('locate');
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:18,keepBuffer:4,updateWhenIdle:true,updateWhenZooming:false,className:'route-basemap',attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
 const rulerButton=byId('ruler');
 const rulerLayer=L.layerGroup().addTo(map);
 const rulerLimit=100;
+type MapMode='water'|'road'|'marks'|'ruler';
+let mapMode:MapMode|null=null;
 let rulerActive=false, rulerEach=false, placingRoutePoint=false;
 let rulerPoints:[number,number][]=[];
 const rulerNumber=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
@@ -48,13 +49,22 @@ function drawRuler(){
   }
  });
 }
-function setRuler(active:boolean){
- if(active)cancelMarkPlacement();
- rulerActive=active;placingRoutePoint=false;
- rulerButton.setAttribute('aria-pressed',String(active));
- map.getContainer().classList.toggle('ruler-active',active);
- if(!active){rulerPoints=[];drawRuler()}
+function focusMapMode(mode:MapMode|null){
+ if(mapMode===mode)return;
+ mapMode=mode;active=null;roadActive=null;placingRoutePoint=false;
+ cancelMarkPlacement();
+ rulerActive=mode==='ruler';
+ map.getContainer().classList.toggle('ruler-active',rulerActive);
+ for(const id of ['status','road-status']){
+  const hint=byId(id);
+  if(/^(Укажи|Выбери) /.test(hint.textContent??''))hint.textContent='';
+ }
+ if(mode)setRouteDetails(true);
  paintPointSelection();
+}
+function setRuler(on:boolean){
+ if(on)focusMapMode('ruler');
+ else if(rulerActive){focusMapMode(null);rulerPoints=[];drawRuler()}
 }
 rulerButton.onclick=()=>setRuler(!rulerActive);
 function addRulerPoint(p:P){
@@ -85,7 +95,7 @@ let keys:Key[]=['a','b'];
 let points:Partial<Record<Key,P|null>>={a:null,b:null};
 function selectPoint(k:Key){
  if(deselectIfPressed(byId('pick-'+k)))return;
- cancelMarkPlacement();pickRoad(null);placingRoutePoint=true;
+ focusMapMode('water');cancelMarkPlacement();pickRoad(null);placingRoutePoint=true;
  pick(k);statusEl.textContent='Укажи точку '+k.toUpperCase()+' на карте';
 }
 function pointRole(k:Key){return k==='a'?'start':k===keys[keys.length-1]?'finish':'via'}
@@ -119,9 +129,13 @@ function nextMissing(){
  if(next){pick(next);statusEl.textContent='Выбери точку '+next.toUpperCase()+' на воде';return true}
  return false;
 }
-let pins:Partial<Record<Key,any>>={};let dragState:Partial<Record<Key,'ready'|'dry'|'checking'>>={};let active:Key|null='a';
+let pins:Partial<Record<Key,any>>={};let dragState:Partial<Record<Key,'ready'|'dry'|'checking'>>={};let active:Key|null=null;
 let line:any;let pending:AbortController|null=null;
 function paintPointSelection(){
+ for(const [id,mode] of [['quick-water','water'],['quick-road','road'],['quick-marks','marks'],['ruler','ruler']])byId(id).setAttribute('aria-pressed',String(mode===mapMode));
+ byId('water-panel').hidden=mapMode!=='water'&&!points.a&&keys.length===2;
+ byId('road-panel').hidden=!roadEnabled||(mapMode!=='road'&&!roadPoints.a&&roadKeys.length===2);
+ byId('marks-controls').hidden=!marksEnabled||(mapMode!=='marks'&&mapMarks.length===0);
  B.hidden=!points.a;
  byId('road-b').hidden=!roadPoints.a;
  const measuring=markPlacing||(rulerActive&&!placingRoutePoint);
@@ -189,10 +203,11 @@ function locateInsertion(path:Coord[],stops:P[],p:P,legEnds?:number[]){
  return {index,stop};
 }
 function onRouteStroke(e:any,insert:(p:P)=>void,complete:boolean,road=false){
- if(markPlacing){placeMapMark(map.wrapLatLng(e.latlng));return}
+ if(mapMode==='marks'){if(markPlacing)placeMapMark(map.wrapLatLng(e.latlng));return}
  const p=map.wrapLatLng(e.latlng);
  if(rulerActive&&!placingRoutePoint){addRulerPoint(p);return}
  const driving=Boolean(roadEnabled&&roadActive);
+ if(mapMode!=='water'&&mapMode!=='road')return;
  if(!driving&&active===null)return;
  if(!complete||placingRoutePoint||road!==driving){map.fire('click',{latlng:e.latlng});return}
  insert(p);
@@ -218,7 +233,7 @@ function point(k:Key,p:P){
  pins[k]=L.marker([p.lat,p.lng],{title:'Перетащи точку '+name,alt:'Точка '+name,draggable:true,autoPan:true,icon:L.divIcon({className:'div-point',html:'<span class="map-point" data-role="'+pointRole(k)+'">'+name+'</span>',iconSize:[32,32],iconAnchor:[16,16]})}).addTo(map)
  paintPointSelection();
  pins[k].on('dragstart',()=>{
-  cancelMarkPlacement();pickRoad(null);placingRoutePoint=true;pick(k);
+  focusMapMode('water');cancelMarkPlacement();pickRoad(null);placingRoutePoint=true;pick(k);
   setRouteDetails(true);
   dragState[k]='checking';
   pending?.abort();pending=null;resetSnapshot();removeLine();result.hidden=true;warn('');
@@ -257,7 +272,7 @@ function clear(){
  for(const k of keys)if(pins[k])map.removeLayer(pins[k]);
  pins={};points={a:null,b:null};keys=['a','b'];extraButtons.replaceChildren();
  addButton.disabled=false;clearButton.hidden=true;refreshPointRoles();
- dragState={};placingRoutePoint=false;pick('a');statusEl.textContent=''
+ dragState={};placingRoutePoint=false;active=mapMode==='water'?'a':null;paintPointSelection();statusEl.textContent=''
 }
 async function route(fit=true,keepPins=false){
  if(keys.some(k=>!points[k]))return;
@@ -303,14 +318,14 @@ async function route(fit=true,keepPins=false){
 A.onclick=()=>selectPoint('a');
 B.onclick=()=>selectPoint('b');
 addButton.onclick=()=>{const key=appendPoint();if(key)selectPoint(key)};
-removeButton.onclick=removeWaterStop;
-clearButton.onclick=()=>{clear();A.focus({preventScroll:true})};
+removeButton.onclick=()=>{focusMapMode('water');removeWaterStop()};
+clearButton.onclick=()=>{focusMapMode('water');clear();A.focus({preventScroll:true})};
 map.on('click',(e:any)=>{
  const p=map.wrapLatLng(e.latlng);
- if(markPlacing){placeMapMark(p);return}
+ if(mapMode==='marks'){if(markPlacing)placeMapMark(p);return}
  if(rulerActive&&!placingRoutePoint){addRulerPoint(p);return}
- if(roadEnabled&&roadActive){placeRoad(roadActive,p);return}
- if(active===null)return;
+ if(mapMode==='road'){if(roadEnabled&&roadActive)placeRoad(roadActive,p);return}
+ if(mapMode!=='water'||active===null)return;
  pending?.abort();pending=null;
  point(active,p);
  if(nextMissing()){resetSnapshot();removeLine();result.hidden=true;warn('');return}
@@ -458,7 +473,7 @@ function setRouteDetails(open:boolean){
 }
 routeDetailsToggle.onclick=()=>setRouteDetails(routePanel.dataset.collapsed==='true');
 function finishRoutePanel(){
- if(!placingRoutePoint)setRouteDetails(false);
+ if(!placingRoutePoint&&!markPlacing&&mapMode!=='marks')setRouteDetails(false);
 }
 function syncRouteOverview(){
  const water=snapshot?.distanceM??null, road=roadEnabled?roadMeters:null;
@@ -474,8 +489,6 @@ function syncRouteOverview(){
  if(routeDetailsToggle.hidden)setRouteDetails(true);
 }
 function updateTrip(){
- byId('quick-road').setAttribute('aria-pressed',String(roadEnabled));
- byId('quick-marks').setAttribute('aria-pressed',String(marksEnabled));
  tripButton.dataset.active=String(roadEnabled||marksEnabled||rulerEach||appliedDouble||appliedTrip.fuel.enabled||appliedTrip.speed.enabled);
  const waterCost=renderTrip('',snapshot?.distanceM??null,appliedTrip,appliedDouble,appliedFuelPrice);
  const roadCost=renderTrip('road-',roadEnabled?roadMeters:null,appliedRoadTrip,appliedRoadDouble,appliedRoadFuelPrice);
@@ -500,11 +513,20 @@ for(const [button,road] of [['trip-round',false],['road-trip-round',true]] as co
   updateTrip();
  };
 }
+byId('quick-water').onclick=()=>{
+ if(mapMode==='water'){focusMapMode(null);return}
+ focusMapMode('water');const key=keys.find(k=>!points[k]);
+ if(key)selectPoint(key);
+};
 byId('quick-road').onclick=()=>{
- setRoadEnabled(!roadEnabled);roadEnabledInput.checked=roadEnabled;updateTrip();
+ if(mapMode==='road'){focusMapMode(null);return}
+ setRoadEnabled(true);focusMapMode('road');const key=roadKeys.find(k=>!roadPoints[k]);
+ if(key)pickRoad(key);
+ roadEnabledInput.checked=roadEnabled;updateTrip();
 };
 byId('quick-marks').onclick=()=>{
- setMarksEnabled(!marksEnabled);marksEnabledInput.checked=marksEnabled;updateTrip();
+ if(mapMode==='marks'){focusMapMode(null);return}
+ setMarksEnabled(true);focusMapMode('marks');marksEnabledInput.checked=marksEnabled;updateTrip();
 };
 tripButton.onclick=()=>{resetTripDraft();tripDialog.showModal();byId('trip-scroll').scrollTop=0;tripButton.setAttribute('aria-expanded','true')};
 tripDialog.addEventListener('close',()=>{if(tripDialog.open)return;resetTripDraft();tripButton.setAttribute('aria-expanded','false');tripButton.focus({preventScroll:true})});
@@ -558,8 +580,11 @@ byId('trip-apply').addEventListener('submit',event=>{
  appliedFuelPrice=fuelPrices[0][0].value.trim();appliedRoadFuelPrice=fuelPrices[1][0].value.trim();
  appliedDouble=tripDouble.checked;appliedRoadDouble=roadDoubleInput.checked;
  if(rulerEach!==rulerEachInput.checked){rulerEach=rulerEachInput.checked;drawRuler()}
+ const enableRoad=!roadEnabled&&roadEnabledInput.checked, enableMarks=!marksEnabled&&marksEnabledInput.checked;
  setRoadEnabled(roadEnabledInput.checked);
  setMarksEnabled(marksEnabledInput.checked);
+ if(enableRoad){focusMapMode('road');pickRoad('a')}
+ else if(enableMarks)focusMapMode('marks');
  updateTrip();
 });
 byId('trip-reset').onclick=()=>{
@@ -731,7 +756,7 @@ async function openShared(){
   const stops=[s.a,...s.via,s.b];
   for(let i=2;i<stops.length;i++)appendPoint();
   stops.forEach(([lat,lng],i)=>point(keys[i],{lat,lng}));
-  pick(keys[keys.length-1]);
+  focusMapMode('water');pick(keys[keys.length-1]);
   restoreMapOptions(options);
   drawSnapshot(s);if(short)savedLink={options:options.toString(),url};
   if(s.locks.length)warn('Через шлюз: '+s.locks.join(', ')+'. Доступность не проверяется.');
@@ -743,11 +768,13 @@ function restoreMapOptions(params:URLSearchParams){
  restoreTripParams(params);
  if(params.get('roads')==='1'){
   setRoadEnabled(true);
+  if(!points.a)focusMapMode('road');
   const stops=readRuler(params.get('roadVia'));
   if(stops.length>=2&&stops.length<=routeKeys.length){
    // Create all letter controls before placing the points, then route once.
    for(let i=2;i<stops.length;i++)addRoadPoint();
    stops.forEach(([lat,lng],i)=>placeRoad(roadKeys[i],{lat,lng}));
+   if(mapMode!=='road'){roadActive=null;placingRoutePoint=false;paintPointSelection()}
   }else{
    pickRoad(null);placingRoutePoint=false;
    byId('road-status').textContent='';
