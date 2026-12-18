@@ -139,7 +139,7 @@
       <form method="dialog"><button type="submit" class="about-close" aria-label="Закрыть" autofocus><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
     </div>
     <p class="about-intro">Считай расстояния по воде и дорогам, рисуй треки и делись картой. Водные маршруты подготовлены для бассейнов Волги и Камы. Оценка по OpenStreetMap, не для навигации.</p>
-    <p class="about-intro"><a href="/splav.html" target="_blank" rel="noopener">Как спланировать сплав</a></p>
+    <p class="about-intro"><a id="open-guide" href="/splav.html">Как спланировать сплав</a></p>
     <details class="about-help"><summary>Подробная справка</summary>
       <h2>Как пользоваться</h2>
       <p>Выбери режим внизу слева. Для маршрута по воде поставь на карте точку A, затем B. Чтобы продолжить маршрут, нажми «+» и поставь C, D и следующие точки. Нажми на водную или дорожную линию, чтобы вставить точку в этот маршрут. Если сейчас ставишь метку или рисуешь трек, нажми иконку этого инструмента ещё раз, чтобы выйти из него. «−» удаляет последнюю точку, оставляя минимум A и B. Сервис сложит расстояния всех участков. На телефоне нажми на плашку с расстоянием, чтобы открыть кнопки точек и расчёты. Точки можно перетаскивать. Если метка рядом с водой, сервис попробует привязать её к воде в пределах 500 м.</p>
@@ -172,11 +172,20 @@
     </form>
     <p class="about-contact">Напрямую: <a href="mailto:glugoff@gmail.com">glugoff@gmail.com</a></p>
     </details>
-    <section class="about-support" aria-labelledby="support-title">
-      <h2 id="support-title">Поддержать проект</h2>
-      <p>Донаты пока не подключены.</p>
+    <section class="about-support" aria-label="Добровольная поддержка">
+      <a id="support-link" href="https://pay.cloudtips.ru/p/212c9c0a" target="_blank" rel="noopener noreferrer">Поддержать проект</a>
+      <p>Добровольный перевод через CloudTips. Карта остаётся бесплатной.</p>
     </section>
     <footer>Автор: Авдеев Михаил · v<strong>__VERSION__</strong> · <a href="https://github.com/glugoff/water-distance/blob/main/CHANGELOG.md">Что изменилось</a></footer>
+  </dialog>
+  <dialog id="guide-dialog" aria-labelledby="guide-title">
+    <div class="about-heading">
+      <h2 id="guide-title">Как спланировать сплав</h2>
+      <form method="dialog"><button type="submit" class="about-close" aria-label="Закрыть инструкцию" autofocus><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+    </div>
+    <div id="guide-content" aria-busy="false"></div>
+    <p id="guide-status" role="status" hidden></p>
+    <a id="guide-fallback" href="/splav.html" hidden>Открыть отдельную страницу</a>
   </dialog>
   <dialog id="trip-dialog" aria-labelledby="trip-title">
     <div class="about-heading">

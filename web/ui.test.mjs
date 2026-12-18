@@ -88,7 +88,7 @@ try{
   };
   const tap=async(sel,mobile)=>{
    if(mobile&&await run('(()=>{const el=document.querySelector('+JSON.stringify(sel)+');return !!el?.closest(\'#route-details\') && routePanel.dataset.collapsed===\'true\'})()'))await tap('#route-details-toggle',mobile);
-   const [x,y]=await run("(()=>{const e=document.querySelector("+JSON.stringify(sel)+");if(e.closest('#trip-dialog,#route-details,#object-dialog,#about-dialog,#map-reset-dialog'))e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()");
+   const [x,y]=await run("(()=>{const e=document.querySelector("+JSON.stringify(sel)+");if(e.closest('#trip-dialog,#route-details,#object-dialog,#about-dialog,#guide-dialog,#map-reset-dialog'))e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()");
    if(mobile){
     await rpc('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
     await rpc('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
@@ -152,10 +152,15 @@ try{
    assert.equal(await run("(async()=>{const r=await fetch(document.querySelector('link[rel=icon]').href);return r.ok&&r.headers.get('content-type').includes('image/svg+xml')})()"),true);
    await tap('#about',mobile);
    assert.equal(await run("document.querySelector('#about-dialog').open && !points.a && !points.b"),true);
-   assert.equal(await run("aboutDialog.querySelector('a[href=\"/splav.html\"]').target"),'_blank');
    assert.match(await run('document.title'),/Измерить расстояние по реке/);
-   const guideHTML=await (await fetch(new URL('/splav.html',pageURL))).text();
-   assert.match(guideHTML,/<h1>Как спланировать сплав<\/h1>/);
+   assert.deepEqual(await run("[byId('support-link').href, byId('support-link').target, byId('support-link').rel]"),['https://pay.cloudtips.ru/p/212c9c0a','_blank','noopener noreferrer']);
+   const initialURL=await run('location.href');
+   await tap('#open-guide',mobile);
+   await until("byId('guide-dialog').open && byId('guide-content').children.length===3");
+   assert.match(await run("byId('guide-content').innerText"),/503 км/);
+   assert.equal(await run('location.href'),initialURL,'guide stays over the map without opening a new tab');
+   await tap('#guide-dialog .about-close',mobile);
+   await until("!byId('guide-dialog').open && aboutDialog.open && document.activeElement.id==='open-guide'");
    const help=await run("document.querySelector('#about-dialog').innerText");
    assert.match(help,/Автор: Авдеев Михаил/u);
    assert.equal(await run("document.querySelector('#about-dialog a[href^=mailto]').getAttribute('href')"),'mailto:glugoff@gmail.com');

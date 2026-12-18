@@ -18,8 +18,8 @@
 .map-control-holder{margin-top:8px}
 #locate{font-size:27px;line-height:1}
 #status:empty{margin:0}
-#about-dialog{width:min(30rem,calc(100% - 24px));max-height:calc(100% - 32px);max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:19px 21px;border:1px solid #e4eeec;border-radius:17px;color:#172e35;background:white;line-height:1.45;box-shadow:0 12px 42px #12303d36;overscroll-behavior:contain}
-#about-dialog::backdrop{background:#102a35a0}
+:is(#about-dialog,#guide-dialog){width:min(30rem,calc(100% - 24px));max-height:calc(100% - 32px);max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:19px 21px;border:1px solid #e4eeec;border-radius:17px;color:#172e35;background:white;line-height:1.45;box-shadow:0 12px 42px #12303d36;overscroll-behavior:contain}
+:is(#about-dialog,#guide-dialog)::backdrop{background:#102a35a0}
 .about-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .about-heading h1{font-size:24px;margin:0}
 .about-close{width:44px;height:44px;border-radius:9px;font-size:25px;line-height:1}
@@ -42,8 +42,16 @@
 #about-dialog :is(#feedback-status,.about-contact){margin:6px 0 8px;font-size:13px}
 #feedback-status[data-error=true]{color:#8f2638}
 .about-support{padding:7px 9px;margin:10px 0;border-radius:9px;background:#edf5f2}
-#about-dialog .about-support h2{margin:0 0 2px;font-size:14px}
-#about-dialog .about-support p{margin:0;font-size:13px;color:#425b60}
+#about-dialog #support-link{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:8px;background:#075d66;color:#fff;text-decoration:none;font-weight:650}
+#about-dialog #support-link:hover{background:#064952}
+#about-dialog #support-link:focus-visible,#guide-dialog a:focus-visible{outline:2px solid #137b85;outline-offset:3px}
+#about-dialog .about-support p{margin:5px 0 0;font-size:13px;color:#425b60}
+#guide-title{font-size:20px;line-height:1.2;margin:0}
+#guide-content section{margin-top:14px;padding-top:10px;border-top:1px solid #e4eeec}
+#guide-content h2{font-size:15px;margin:0 0 5px}
+#guide-content :is(p,ol){margin:0 0 8px}
+#guide-content ol{padding-left:22px}
+#guide-content li+li{margin-top:5px}
 
 #result:not([hidden]){display:flex;align-items:center;gap:6px}
 #share[aria-busy=true]{opacity:.55}
