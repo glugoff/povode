@@ -836,5 +836,12 @@ bindObjectEditor();
 bindRoadControls();
 bindMarksControls();
 bindTracks();
-paintPointSelection();
+// Only a fresh map starts ready to place A; shared links restore their own state.
+if(!location.hash){
+ focusMapMode('water');
+ placingRoutePoint=true;
+ pick('a');
+}else{
+ paintPointSelection();
+}
 void openShared();

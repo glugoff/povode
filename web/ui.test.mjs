@@ -123,8 +123,9 @@ try{
    assert.equal(await run("byId('pick-b').getClientRects().length"),0,'water B is initially hidden');
    assert.ok(idleWidth<=230,'idle panel tightly fits visible buttons: '+idleWidth);
    assert.ok(await run("document.querySelector('.panel').getBoundingClientRect().right-Math.max(...['#quick-water','#quick-road','#quick-marks','#quick-tracks'].map(s=>document.querySelector(s).getBoundingClientRect().right))<=16"),'no surplus to the right of the buttons');
-   assert.deepEqual(await run("[...document.querySelectorAll('.quick-modes button:not([hidden])')].map(e=>[e.id,e.getAttribute('aria-pressed'),e.clientWidth,e.clientHeight])"),['quick-water','quick-road','quick-marks','quick-tracks'].map(id=>[id,'false',44,44]));
-   assert.equal(await run("map.fire('click',{latlng:L.latLng(55.8,49.1)});mapMode===null && !points.a && !roadPoints.a && !tracks.length && !mapMarks.length && byId('water-panel').hidden"),true,'initial map clicks are neutral');
+   assert.deepEqual(await run("[...document.querySelectorAll('.quick-modes button:not([hidden])')].map(e=>[e.id,e.getAttribute('aria-pressed'),e.clientWidth,e.clientHeight])"),['quick-water','quick-road','quick-marks','quick-tracks'].map(id=>[id,id==='quick-water'?'true':'false',44,44]));
+   assert.equal(await run("mapMode==='water' && active==='a' && !points.a && !byId('water-panel').hidden"),true,'fresh map starts ready to place water A');
+   assert.equal(await run("byId('quick-road').querySelector('svg path').getAttribute('d').includes('M8.5 4') && !byId('quick-road').querySelector('svg rect')"),true,'road uses a road glyph, not a car');
    assert.equal(await run("document.querySelector('#locate').getBoundingClientRect().width===document.querySelector('#locate').getBoundingClientRect().height"),true);
    assert.equal(await run("document.body.scrollWidth <= innerWidth"),true);
    const rightControls=await run(`['#about','#trip-settings','.leaflet-control-zoom-in','.leaflet-control-zoom-out','#locate'].map(sel=>{
@@ -237,7 +238,6 @@ try{
    await tap('#trip-ok',mobile);
    await until("!tripDialog.open && tripButton.getAttribute('aria-expanded')==='false' && document.activeElement===tripButton");
    assert.equal(await run("byId('trip-summary').hidden"),true,'nothing to estimate before routing');
-   await tap('#quick-water',mobile);
    assert.equal(await run("mapMode==='water' && active==='a' && !byId('water-panel').hidden"),true);
    await run("map.fire('click',{latlng:L.latLng(55.778,49.103)});true");
    assert.equal(await run("getComputedStyle(document.querySelector('#clear')).display"),'none');
@@ -900,7 +900,6 @@ try{
     await until("location.href==='about:blank'");
     await rpc('Page.navigate',{url:pageURL});
     await until("typeof tracks!=='undefined' && !!byId('quick-tracks').getClientRects().length");
-    await tap('#quick-water',mobile);
     await run("map.fire('click',{latlng:L.latLng(55.8,49.1)});true");
     assert.equal(await run("!!points.a && !!pins.a"),true);
     await tap('#quick-tracks',mobile);
