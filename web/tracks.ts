@@ -3,7 +3,8 @@ const trackColors=['#7436a3','#b13d58','#35549c','#227049','#a6531f','#636128','
 const automaticTrackColor=(id:number)=>trackColors[(id-1)%trackColors.length];
 let tracks:MapTrack[]=[];
 let trackId=0,drawingTrack:MapTrack|null=null,trackDrawingArmed=false,trackEach=false,importingTracks=false;
-const drawingPointOrder:number[]=[];
+const drawingPointOrder:TrackPart=[];
+let selectedTrackPoint:{track:MapTrack;node:any;popup:any}|null=null;
 const SHORT_IMPORTED_TRACK=24,TRACK_EDIT_RADIUS=3;
 const trackNumber=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
 function trackDistance(m:number){return m<1000?trackNumber.format(Math.round(m))+' м':trackNumber.format(m/1000)+' км'}
@@ -37,8 +38,9 @@ function onTrackStroke(track:MapTrack,part:TrackPart,p:P,focusNode=false){
    shareToast('Достигнут лимит точек трека.');return;
   }
   const point=map.wrapLatLng(p);
-  part.splice(index,0,[point.lat,point.lng]);
-  if(drawingTrack===track)drawingPointOrder.push(index);
+  const coord:[number,number]=[point.lat,point.lng];
+  part.splice(index,0,coord);
+  if(drawingTrack===track)drawingPointOrder.push(coord);
  }
  if(!track.manual)track.editWindow={part,index};
  paintTrack(track);
@@ -47,7 +49,46 @@ function onTrackStroke(track:MapTrack,part:TrackPart,p:P,focusNode=false){
   node?.getElement()?.focus({preventScroll:true});
  }
 }
+function closeTrackPointAction(){
+ const selection=selectedTrackPoint;
+ if(selection)map.closePopup(selection.popup);
+}
+function showTrackPointAction(track:MapTrack,part:TrackPart,point:[number,number],node:any,keyboard=false){
+ const same=selectedTrackPoint?.node===node;
+ closeTrackPointAction();
+ if(same||(drawingTrack!==track&&part.length<=2))return;
+ const undoFocus=node.getElement() as HTMLElement|null;
+ const button=document.createElement('button');
+ button.type='button';button.className='track-point-delete';button.textContent='Удалить точку';
+ const popup=L.popup({className:'track-point-popup',closeButton:false,closeOnClick:false,autoPan:true,autoPanPadding:[16,16],offset:[0,-12]})
+  .setLatLng(node.getLatLng()).setContent(button);
+ selectedTrackPoint={track,node,popup};
+ undoFocus?.classList.add('is-selected-track-node');
+ popup.on('remove',()=>{
+  undoFocus?.classList.remove('is-selected-track-node');
+  if(selectedTrackPoint?.popup===popup)selectedTrackPoint=null;
+ });
+ button.onclick=(event)=>{
+  const index=part.indexOf(point);
+  if(index<0||!tracks.includes(track)||(track!==drawingTrack&&part.length<=2))return;
+  closeTrackPointAction();
+  part.splice(index,1);
+  if(track===drawingTrack){
+   const order=drawingPointOrder.indexOf(point);
+   if(order>=0)drawingPointOrder.splice(order,1);
+  }else if(!track.manual)track.editWindow={part,index:Math.min(index,part.length-1)};
+  paintTrack(track);syncTracksPanel();
+  if(event.detail===0){
+   const replacement=track.layer.getLayers().find((layer:any)=>layer.options?.trackPart===part&&layer.options?.trackVertex===Math.min(index,part.length-1));
+   (replacement?.getElement()??byId(drawingTrack===track?'track-draw':'quick-tracks')).focus({preventScroll:true});
+  }
+ };
+ button.onkeydown=(e)=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeTrackPointAction();undoFocus?.focus({preventScroll:true})}};
+ popup.openOn(map);
+ if(keyboard)button.focus({preventScroll:true});
+}
 function paintTrack(track:MapTrack){
+ if(selectedTrackPoint?.track===track)closeTrackPointAction();
  track.layer.clearLayers();
  const ends=track.parts.filter(p=>p.length);
  const count=trackPointCount([track]);
@@ -83,14 +124,19 @@ function paintTrack(track:MapTrack){
      title:'Перетащить точку '+(i+1),alt:'Точка '+(i+1)+' трека '+track.name,
      icon:L.divIcon({className:'track-node',html:dot,iconSize:[24,24],iconAnchor:[12,12]})}).addTo(track.layer);
     if(showLabel){node.bindTooltip('0 м',labelOptions).openTooltip();labels[i]=node.getTooltip()}
+    const point=part[i];
     const adjust=()=>{
      const p=map.wrapLatLng(node.getLatLng());
-     part[i]=[p.lat,p.lng];
+     point[0]=p.lat;point[1]=p.lng;
      line?.setLatLngs(part);hit?.setLatLngs(part);recalculate();
     };
+    node.on('dragstart',closeTrackPointAction);
     if(count<=500)node.on('drag',adjust);
     node.on('dragend',()=>{adjust();node.setLatLng(part[i])});
-    node.on('click',(e:any)=>{if(trackClickPlacesSomethingElse(track))map.fire('click',{latlng:e.latlng})});
+    node.on('click',(e:any)=>{
+     if(trackClickPlacesSomethingElse(track)){map.fire('click',{latlng:e.latlng});return}
+     showTrackPointAction(track,part,point,node,e.originalEvent instanceof KeyboardEvent);
+    });
    }else if(showLabel){
     const node=L.circleMarker([lat,lng],{radius:4,color:'#fff',weight:2,fillColor:track.color,fillOpacity:1,interactive:false})
      .addTo(track.layer).bindTooltip('0 м',labelOptions).openTooltip();
@@ -147,13 +193,14 @@ function renderTrackList(){
  syncTracksPanel();
 }
 function removeTrack(t:MapTrack){
+ if(selectedTrackPoint?.track===t)closeTrackPointAction();
  if(drawingTrack===t){drawingTrack=null;trackDrawingArmed=false;drawingPointOrder.length=0;trackStatus()}
  tracks=tracks.filter(x=>x!==t);map.removeLayer(t.layer);
 }
 function finishTrack(){
  const current=drawingTrack;
  if(!trackDrawingArmed&&!current)return;
- trackDrawingArmed=false;drawingTrack=null;drawingPointOrder.length=0;
+ closeTrackPointAction();trackDrawingArmed=false;drawingTrack=null;drawingPointOrder.length=0;
  if(current&&current.parts[0].length<2)removeTrack(current);
  trackStatus();renderTrackList();
 }
@@ -173,7 +220,7 @@ function addTrackPoint(p:P){
  if(part.length>=500||trackPointCount()>=TRACK_POINTS_LIMIT){trackStatus('Предел точек. Нажми «Готово».');return}
  const next:[number,number]=[Number(p.lat.toFixed(5)),Number(p.lng.toFixed(5))],prev=part[part.length-1];
  if(prev&&prev[0]===next[0]&&prev[1]===next[1])return;
- drawingPointOrder.push(part.length);part.push(next);paintTrack(track);
+ drawingPointOrder.push(next);part.push(next);paintTrack(track);
  if(first)renderTrackList();else syncTracksPanel();
 }
 function fitTracks(items:MapTrack[]=tracks){
@@ -238,6 +285,21 @@ function setTrackEach(enabled:boolean){
  syncTracksPanel();
 }
 function bindTracks(){
+ map.on('dragstart',closeTrackPointAction);
+ // Leaflet treats fast taps on different targets as a double tap on touch screens.
+ map.doubleClickZoom.disable();
+ map.on('dblclick',(event:any)=>{
+  const target=event.originalEvent?.target;
+  if(trackDrawingArmed||selectedTrackPoint||
+   (target instanceof Element&&target.closest('.track-node,.track-hit,.track-point-popup')))return;
+  const zoom=map.getZoom()+map.options.zoomDelta*(event.originalEvent?.shiftKey?-1:1);
+  map.setZoomAround(event.containerPoint,zoom);
+ });
+ map.getContainer().addEventListener('click',(event:MouseEvent)=>{
+  if(!selectedTrackPoint||!(event.target instanceof Node))return;
+  const {popup,node}=selectedTrackPoint;
+  if(!popup.getElement()?.contains(event.target)&&!node.getElement()?.contains(event.target))closeTrackPointAction();
+ },true);
  const file=byId('track-files') as HTMLInputElement;
  byId('quick-tracks').onclick=()=>{
   if(mapMode==='tracks'){focusMapMode(null);return}
@@ -249,7 +311,7 @@ function bindTracks(){
  };
  byId('tracks-clear').onclick=()=>{
   if(importingTracks||!tracks.length||!window.confirm('Удалить все треки с этой карты?'))return;
-  drawingTrack=null;trackDrawingArmed=false;drawingPointOrder.length=0;trackId=0;
+  closeTrackPointAction();drawingTrack=null;trackDrawingArmed=false;drawingPointOrder.length=0;trackId=0;
   for(const track of tracks)map.removeLayer(track.layer);
   tracks=[];trackStatus();renderTrackList();
   byId(mapMode==='tracks'?'track-draw':'quick-tracks').focus({preventScroll:true});
@@ -259,8 +321,10 @@ function bindTracks(){
  file.onchange=()=>{const files=Array.from(file.files??[]);file.value='';void loadTrackFiles(files)};
  byId('track-undo').onclick=()=>{
   if(!drawingTrack)return;
-  const index=drawingPointOrder.pop();
-  if(index===undefined)return;
+  const point=drawingPointOrder.pop();
+  if(!point)return;
+  const index=drawingTrack.parts[0].indexOf(point);
+  if(index<0)return;
   drawingTrack.parts[0].splice(index,1);paintTrack(drawingTrack);renderTrackList();
  };
 }

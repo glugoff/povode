@@ -299,6 +299,11 @@
 .track-node-dot{width:11px;height:11px;border:2px solid #fff;border-radius:50%;box-shadow:0 1px 5px #0005}
 .track-node:hover .track-node-dot,.track-node:focus-visible .track-node-dot{width:15px;height:15px}
 .leaflet-dragging .track-node,.leaflet-dragging .div-point{cursor:grabbing}
+.is-selected-track-node .track-node-dot{outline:2px solid #075d66;outline-offset:1px}
+.track-point-popup .leaflet-popup-content-wrapper{border-radius:10px;padding:0}
+.track-point-popup .leaflet-popup-content{margin:0;width:max-content!important}
+.track-point-delete{display:block;touch-action:manipulation;min-height:44px;padding:0 12px;border-radius:10px;white-space:nowrap;background:#fff;color:#8f2638;font:600 13px system-ui,sans-serif}
+.track-point-delete:hover{background:#fff0f2}
 .map-note-label:hover,.map-note-label:focus-visible{text-decoration:underline}
 
 .quick-modes #share{margin-inline-start:8px;background:#075d66;color:#fff}

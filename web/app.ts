@@ -32,6 +32,7 @@ let mapMode:MapMode|null=null;
 let placingRoutePoint=false;
 function focusMapMode(mode:MapMode|null){
  if(mapMode===mode)return;
+ closeTrackPointAction();
  const previous=mapMode;
  if(previous==='tracks')finishTrack();
  mapMode=mode;active=null;roadActive=null;placingRoutePoint=false;
