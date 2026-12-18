@@ -31,7 +31,7 @@ function addRoadPoint(){
  const button=document.createElement('button');button.type='button';button.id='road-'+k;button.className='route-key';
  button.setAttribute('aria-label','Дороги: точка '+k.toUpperCase());
  const label=document.createElement('span');label.className='letter';label.textContent=k.toUpperCase();button.append(label);
- button.onclick=()=>pickRoad(k);
+ button.onclick=()=>selectRoadPoint(k);
  byId('road-extra').append(button);
  (byId('road-add') as HTMLButtonElement).disabled=roadKeys.length===routeKeys.length;
  byId('road-clear').hidden=false;
@@ -141,10 +141,13 @@ async function calculateRoad(fit:boolean){
  }catch(e){if(roadPending===current&&!current.signal.aborted)status.textContent=e instanceof SyntaxError?'Дорожный сервис временно недоступен.':e instanceof Error?e.message:'Дорожный сервис временно недоступен.'}
  finally{if(roadPending===current)roadPending=null}
 }
+function selectRoadPoint(k:RoadKey){
+ if(!deselectIfPressed(byId('road-'+k)))pickRoad(k);
+}
 function bindRoadControls(){
  byId('road-add').onclick=addRoadPoint;
  byId('road-remove').onclick=removeRoadStop;
- byId('road-a').onclick=()=>pickRoad('a');
- byId('road-b').onclick=()=>pickRoad('b');
+ byId('road-a').onclick=()=>selectRoadPoint('a');
+ byId('road-b').onclick=()=>selectRoadPoint('b');
  byId('road-clear').onclick=()=>{clearRoad();pickRoad('a');byId('road-a').focus({preventScroll:true})};
 }

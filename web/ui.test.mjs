@@ -434,6 +434,11 @@ try{
     assert.deepEqual(await selected(),['pick-b']);
     await tap('#road-a',mobile);
     assert.deepEqual(await selected(),['road-a']);
+    await tap('#road-a',mobile);
+    assert.deepEqual(await selected(),[]);
+    await run("map.fire('click',{latlng:L.latLng(55.8,49.1)});true");
+    assert.equal(await run("!roadPoints.a && active===null"),true);
+    await tap('#road-a',mobile);
     await run("window.roadNativeFetch=window.fetch;window.roadCalls=0;window.fetch=(url,options)=>{if(url!=='/api/road')return roadNativeFetch(url,options);window.roadCalls++;window.roadBody=JSON.parse(options.body);return Promise.resolve(new Response(JSON.stringify({route:[[55.8,49.1],[55.81,49.11]],distanceM:1700,points:[[55.8,49.1],[55.81,49.11]]})))};map.fire('click',{latlng:L.latLng(55.8,49.1)});true");
     assert.equal(await run("roadActive"),'b');
     assert.equal(await run("window.roadCalls"),0);
@@ -693,6 +698,9 @@ try{
     assert.deepEqual(await run("[...document.querySelectorAll('.route-key[aria-pressed=true],.mark-choice[aria-pressed=true]')].map(e=>e.id)"),['mark-1']);
     await run("map.fire('click',{latlng:L.latLng(55.82,49.14)});true");
     assert.deepEqual(await run("mapMarks.map(m=>m.lat)"),[55.82,55.84]);
+    await tap('#mark-1',mobile);
+    await run("map.fire('click',{latlng:L.latLng(55.85,49.15)});true");
+    assert.equal(await run("!markPlacing && active===null && mapMarks[0].lat===55.82"),true);
     await tap('#quick-road',mobile);
     assert.deepEqual(await run("[...document.querySelectorAll('.route-key[aria-pressed=true],.mark-choice[aria-pressed=true]')].map(e=>e.id)"),['road-a']);
     await run("map.fire('click',{latlng:L.latLng(55.81,49.11)});true");
@@ -700,6 +708,9 @@ try{
     await tap('#pick-a',mobile);
     await run("map.fire('click',{latlng:L.latLng(55.78,49.02)});true");
     assert.equal(await run("points.a.lat===55.78 && !roadPoints.b && mapMarks[1].lat===55.84"),true);
+    await tap('#pick-b',mobile);
+    await run("map.fire('click',{latlng:L.latLng(55.85,49.15)});true");
+    assert.equal(await run("active===null && !points.b"),true);
     await tap('#quick-road',mobile);
     await run("marksLayer.getLayers()[1].fire('click');true");
     await tap('#mark-delete',mobile);

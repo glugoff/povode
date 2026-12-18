@@ -58,7 +58,7 @@ function renderMapMarks(){
   const button=document.createElement('button');button.type='button';button.className='mark-choice';button.id='mark-'+number;
   button.title=mark.label;button.setAttribute('aria-label','Выбрать метку '+number+': '+mark.label);
   const chip=dot.cloneNode(true) as HTMLElement;chip.className='mark-key';chip.setAttribute('aria-hidden','true');
-  button.append(chip);button.onclick=()=>setMarkPlacement(true,mark);
+  button.append(chip);button.onclick=()=>{if(!deselectIfPressed(button))setMarkPlacement(true,mark)};
   list.append(button);
   const label=document.createElement('span');
   label.textContent=mark.label;label.style.color=color;
@@ -108,8 +108,7 @@ function bindMarksControls(){
  const dialog=byId('mark-dialog') as HTMLDialogElement;
  const input=byId('mark-label') as HTMLInputElement;
  const add=()=>{if(mapMarks.length<MARK_LIMIT)setMarkPlacement(true)};
- byId('mark-add').onclick=add;
- byId('mark-current').onclick=add;
+ for(const id of ['mark-add','mark-current'])byId(id).onclick=()=>{if(!deselectIfPressed(byId(id)))add()};
  input.oninput=()=>input.setCustomValidity('');
  byId('mark-form').onsubmit=event=>{
   event.preventDefault();

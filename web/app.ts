@@ -84,6 +84,7 @@ const addButton=byId('add-point') as HTMLButtonElement, removeButton=byId('remov
 let keys:Key[]=['a','b'];
 let points:Partial<Record<Key,P|null>>={a:null,b:null};
 function selectPoint(k:Key){
+ if(deselectIfPressed(byId('pick-'+k)))return;
  cancelMarkPlacement();pickRoad(null);placingRoutePoint=true;
  pick(k);statusEl.textContent='Укажи точку '+k.toUpperCase()+' на карте';
 }
@@ -118,7 +119,7 @@ function nextMissing(){
  if(next){pick(next);statusEl.textContent='Выбери точку '+next.toUpperCase()+' на воде';return true}
  return false;
 }
-let pins:Partial<Record<Key,any>>={};let dragState:Partial<Record<Key,'ready'|'dry'|'checking'>>={};let active:Key='a';
+let pins:Partial<Record<Key,any>>={};let dragState:Partial<Record<Key,'ready'|'dry'|'checking'>>={};let active:Key|null='a';
 let line:any;let pending:AbortController|null=null;
 function paintPointSelection(){
  const measuring=markPlacing||(rulerActive&&!placingRoutePoint);
@@ -134,6 +135,16 @@ function paintPointSelection(){
  }
 }
 function pick(k:Key){active=k;paintPointSelection()}
+function deselectIfPressed(button:HTMLElement){
+ if(button.getAttribute('aria-pressed')!=='true')return false;
+ active=null;placingRoutePoint=false;
+ cancelMarkPlacement();pickRoad(null);
+ for(const id of ['status','road-status']){
+  const hint=byId(id);
+  if(/^(Укажи|Выбери) /.test(hint.textContent??''))hint.textContent='';
+ }
+ return true;
+}
 function invalidateWater(){
  pending?.abort();pending=null;resetSnapshot();removeLine();result.hidden=true;warn('');
 }
@@ -177,9 +188,11 @@ function locateInsertion(path:Coord[],stops:P[],p:P,legEnds?:number[]){
 }
 function onRouteStroke(e:any,insert:(p:P)=>void,complete:boolean,road=false){
  if(markPlacing){placeMapMark(map.wrapLatLng(e.latlng));return}
- if(!complete||placingRoutePoint||road!==Boolean(roadEnabled&&roadActive)){map.fire('click',{latlng:e.latlng});return}
  const p=map.wrapLatLng(e.latlng);
  if(rulerActive&&!placingRoutePoint){addRulerPoint(p);return}
+ const driving=Boolean(roadEnabled&&roadActive);
+ if(!driving&&active===null)return;
+ if(!complete||placingRoutePoint||road!==driving){map.fire('click',{latlng:e.latlng});return}
  insert(p);
 }
 function insertWaterStop(p:P,s:Snapshot,legEnds?:number[]){
@@ -295,6 +308,7 @@ map.on('click',(e:any)=>{
  if(markPlacing){placeMapMark(p);return}
  if(rulerActive&&!placingRoutePoint){addRulerPoint(p);return}
  if(roadEnabled&&roadActive){placeRoad(roadActive,p);return}
+ if(active===null)return;
  pending?.abort();pending=null;
  point(active,p);
  if(nextMissing()){resetSnapshot();removeLine();result.hidden=true;warn('');return}
