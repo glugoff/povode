@@ -58,7 +58,7 @@ func TestGateway(t *testing.T) {
 
 func TestFrontendAssets(t *testing.T) {
 	root := t.TempDir()
-	for _, name := range []string{"index.html", "app-v0.3.1.js", "style-v0.3.1.css", "favicon.svg", ".env", "map.bin"} {
+	for _, name := range []string{"index.html", "app-v0.3.1.js", "style-v0.3.1.css", "favicon.svg", "splav.html", "robots.txt", "sitemap.xml", ".env", "map.bin"} {
 		if err := os.WriteFile(filepath.Join(root, name), []byte("fixture"), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -70,6 +70,7 @@ func TestFrontendAssets(t *testing.T) {
 		status       int
 	}{
 		{"GET", "/app-v0.3.1.js", 200}, {"GET", "/style-v0.3.1.css", 200}, {"HEAD", "/favicon.svg", 200},
+		{"GET", "/splav.html", 200}, {"HEAD", "/robots.txt", 200}, {"GET", "/sitemap.xml", 200}, {"POST", "/splav.html", 405},
 		{"POST", "/app-v0.3.1.js", 405}, {"GET", "/app-v0.3.2.js", 404}, {"GET", "/map.bin", 404}, {"GET", "/.env", 404}, {"GET", "/app-v0.3.1.js/..", 404},
 	} {
 		r := httptest.NewRecorder()

@@ -65,7 +65,7 @@ func handler(assetDir string, backend *url.URL) http.Handler {
 			p.ServeHTTP(w, r)
 		default:
 			versioned := versionedAsset.MatchString(r.URL.Path)
-			if versioned || r.URL.Path == "/" || r.URL.Path == "/index.html" || r.URL.Path == "/app.js" || r.URL.Path == "/style.css" || r.URL.Path == "/favicon.svg" {
+			if versioned || r.URL.Path == "/" || r.URL.Path == "/index.html" || r.URL.Path == "/app.js" || r.URL.Path == "/style.css" || r.URL.Path == "/favicon.svg" || r.URL.Path == "/splav.html" || r.URL.Path == "/robots.txt" || r.URL.Path == "/sitemap.xml" {
 				if r.Method != http.MethodGet && r.Method != http.MethodHead {
 					w.Header().Set("Allow", "GET, HEAD")
 					w.WriteHeader(405)

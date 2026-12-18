@@ -151,6 +151,10 @@ try{
    assert.equal(await run("(async()=>{const r=await fetch(document.querySelector('link[rel=icon]').href);return r.ok&&r.headers.get('content-type').includes('image/svg+xml')})()"),true);
    await tap('#about',mobile);
    assert.equal(await run("document.querySelector('#about-dialog').open && !points.a && !points.b"),true);
+   assert.equal(await run("aboutDialog.querySelector('a[href=\"/splav.html\"]').target"),'_blank');
+   assert.match(await run('document.title'),/Измерить расстояние по реке/);
+   const guideHTML=await (await fetch(new URL('/splav.html',pageURL))).text();
+   assert.match(guideHTML,/<h1>Как спланировать сплав<\/h1>/);
    const help=await run("document.querySelector('#about-dialog').innerText");
    assert.match(help,/Автор: Авдеев Михаил/u);
    assert.equal(await run("document.querySelector('#about-dialog a[href^=mailto]').getAttribute('href')"),'mailto:glugoff@gmail.com');

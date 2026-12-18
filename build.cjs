@@ -7,7 +7,7 @@ const modules=process.env.DISTANCE_NODE_MODULES || 'node_modules';
 fs.mkdirSync('web/dist/leaflet',{recursive:true});
 fs.writeFileSync('web/dist/index.html',fs.readFileSync('web/index.html','utf8').replaceAll('__VERSION__',version));
 fs.copyFileSync('web/style.css','web/dist/style-v'+version+'.css');
-fs.copyFileSync('web/favicon.svg','web/dist/favicon.svg');
+for(const x of ['favicon.svg','splav.html','robots.txt','sitemap.xml']) fs.copyFileSync('web/'+x,'web/dist/'+x);
 for(const x of ['leaflet.css','leaflet.js','leaflet.js.map','images']) fs.cpSync(path.join(modules,'leaflet','dist',x),'web/dist/leaflet/'+x,{recursive:true});
 fs.copyFileSync(path.join(modules,'leaflet','LICENSE'),'web/dist/leaflet/LICENSE');
 cp.execFileSync(process.execPath,[path.join(modules,'typescript','bin','tsc'),'--strict','--target','ES2020','--outFile','web/dist/app-v'+version+'.js','web/retry.ts','web/road.ts','web/marks.ts','web/editor.ts','web/track-file.ts','web/tracks.ts','web/app.ts'],{stdio:'inherit'});
