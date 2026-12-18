@@ -154,7 +154,9 @@ try{
    const fullHelp=await run("aboutDialog.querySelector('.about-help').innerText");
    for(const term of ['Как пользоваться','Волги и Камы','500 м','Топливо и время в пути','GeoJSON','Как поделиться','не лоция'])assert.ok(fullHelp.includes(term),term);
    await tap('.about-help summary',mobile);
-   assert.equal(await run("!aboutDialog.querySelector('.about-help').open && !!feedbackForm.getClientRects().length"),true,'closing help leaves feedback visible');
+   assert.equal(await run("!aboutDialog.querySelector('.about-help').open && !feedbackDetails.open && !feedbackForm.getClientRects().length && feedbackFields.disabled"),true,'both sections start collapsed and feedback waits until opened');
+   await tap('#about-feedback summary',mobile);
+   assert.equal(await run("feedbackDetails.open && !!feedbackForm.getClientRects().length && !!feedbackDetails.querySelector('a[href^=mailto]').getClientRects().length"),true,'feedback and the direct email appear together');
    if(!process.env.UI_URL){
     await until("!feedbackFields.disabled");
     await run("feedbackMessage.value='Временная ошибка';feedbackReply.value='test@example.com';true");
@@ -166,6 +168,8 @@ try{
     await until("byId('feedback-status').textContent.startsWith('Сообщение отправлено')");
     assert.equal(await run("feedbackMessage.value"),'','successful send clears the form');
    }
+   await tap('#about-feedback summary',mobile);
+   assert.equal(await run("!feedbackDetails.open && !feedbackForm.getClientRects().length"),true,'feedback collapses again');
    assert.equal(await run("(()=>{const b=aboutDialog.querySelector('.about-close').getBoundingClientRect(),s=aboutDialog.querySelector('.about-close svg').getBoundingClientRect();return Math.abs(b.x+b.width/2-s.x-s.width/2)<.5&&Math.abs(b.y+b.height/2-s.y-s.height/2)<.5})()"),true,'info close icon is centered');
    for(const term of ['Подробная справка','Волги и Камы','не для навигации','Обратная связь','Поддержать проект',version,'Что изменилось'])assert.ok(help.includes(term),term);
    assert.equal(await run("(()=>{const r=document.querySelector('dialog').getBoundingClientRect();return r.x>=0&&r.y>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()"),true);

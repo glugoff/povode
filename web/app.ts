@@ -20,6 +20,7 @@ function mapButton(id:string){
 }
 const aboutDialog=byId('about-dialog') as HTMLDialogElement;
 const aboutButton=byId('about');
+const feedbackDetails=byId('about-feedback') as HTMLDetailsElement;
 const feedbackForm=byId('feedback-form') as HTMLFormElement;
 const feedbackFields=byId('feedback-fields') as HTMLFieldSetElement;
 const feedbackSend=byId('feedback-send') as HTMLButtonElement;
@@ -61,7 +62,8 @@ feedbackForm.onsubmit=async event=>{
  }catch{feedbackStatus('Не удалось отправить. Текст остался в форме, можно попробовать ещё раз.',true)}
  finally{feedbackSending=false;feedbackSend.disabled=false}
 };
-aboutButton.onclick=()=>{aboutDialog.showModal();void checkFeedback()};
+feedbackDetails.addEventListener('toggle',()=>{if(feedbackDetails.open&&aboutDialog.open)void checkFeedback()});
+aboutButton.onclick=()=>{aboutDialog.showModal();if(feedbackDetails.open)void checkFeedback()};
 aboutDialog.addEventListener('close',()=>aboutButton.focus({preventScroll:true}));
 mapButton('about');
 mapButton('trip-settings');
