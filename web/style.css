@@ -297,9 +297,11 @@
 .leaflet-dragging .track-node,.leaflet-dragging .div-point{cursor:grabbing}
 .map-note-label:hover,.map-note-label:focus-visible{text-decoration:underline}
 
-.quick-modes #share{margin-left:auto;background:#e6f3ef;color:#075d66}
-.quick-modes #share:hover{background:#d5efeb}
+.quick-modes #share{margin-inline-start:8px;background:#075d66;color:#fff}
+.quick-modes #share:hover{background:#064952}
 .quick-modes #share[hidden]{display:none}
+@media (min-width:310px){.quick-modes{flex-wrap:nowrap}}
+@media (max-width:360px){.quick-modes{padding-inline:4px;gap:4px}}
 .track-intermediate{display:flex;align-items:center;gap:7px;min-height:44px;width:max-content;max-width:100%;padding:0 6px;font-size:12px;color:#52686f;cursor:pointer;touch-action:manipulation}
 .track-intermediate[hidden]{display:none}
 .track-intermediate input{width:29px;height:17px;margin:0;appearance:none;border:1px solid #939aa6;border-radius:20px;background:#e5e9ec;position:relative;cursor:pointer}

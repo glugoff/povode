@@ -214,6 +214,8 @@ try{
    assert.equal(await run("document.querySelector('#clear').hidden"),false);
    assert.ok(await panelWidth()>=idleWidth,'finished panel expands to fit Reset and Share');
    assert.equal(await run("document.querySelector('.panel').getBoundingClientRect().right<=innerWidth && document.querySelector('#share').getBoundingClientRect().right<=document.querySelector('.panel').getBoundingClientRect().right"),true);
+   const shareStyle=await run("(()=>{const s=byId('share'),t=byId('quick-tracks'),style=getComputedStyle(s),a=s.getBoundingClientRect(),b=t.getBoundingClientRect();return {gap:a.left-b.right,vertical:a.top-b.top,width:a.width,color:style.color,background:style.backgroundColor}})()");
+   assert.ok(shareStyle.gap>=12&&Math.abs(shareStyle.vertical)<1&&shareStyle.width===44&&shareStyle.color==='rgb(255, 255, 255)'&&['rgb(7, 93, 102)','rgb(6, 73, 82)'].includes(shareStyle.background),'share has a distinct dark fill and gap while staying on the same row: '+JSON.stringify(shareStyle));
    assert.equal(await run("notice.hidden && notice.textContent===''") ,true,'no successful snap notice');
    assert.match(await run("document.querySelector('#distance').textContent"),/(км| м)$/);
    assert.equal(await run("!result.textContent.includes('по воде') && byId('distance-double').hidden"),true);
@@ -330,6 +332,7 @@ try{
     await input('trip-fuel-price','60,5');
     await tap('#trip-double',mobile);
     await tap('#trip-ok',mobile);
+    await until("!tripDialog.open && tripButton.getAttribute('aria-expanded')==='false'");
     const beforeRuler=routeGets;
     assert.equal(await run("getComputedStyle(byId('quick-tracks')).color"),await run("getComputedStyle(aboutButton).color"));
     await tap('#quick-tracks',mobile);
