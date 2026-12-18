@@ -658,11 +658,11 @@ try{
    }
    if(!process.env.UI_URL){
     assert.equal(await run("!marksEnabled && byId('marks-controls').hidden && byId('road-panel').hidden"),true);
-    const addColors=await run("['add-point','road-add','mark-add'].map(id=>{const el=byId(id);return [getComputedStyle(el).color,getComputedStyle(el).backgroundColor,getComputedStyle(el.firstElementChild).backgroundColor]})");
-    for(const [color,background,chip] of addColors){
-     assert.equal(color,'rgb(87, 87, 87)','add glyphs are neutral gray in every mode');
-     assert.equal(background,'rgb(240, 240, 240)','add buttons have a common gray surface');
-     assert.equal(chip,'rgba(0, 0, 0, 0)','no colored point chip behind a plus');
+    const actionColors=await run("['add-point','road-add','mark-add','remove-point','road-remove'].map(id=>{const el=byId(id);return [getComputedStyle(el).color,getComputedStyle(el).backgroundColor,getComputedStyle(el.firstElementChild).backgroundColor]})");
+    for(const [color,background,chip] of actionColors){
+     assert.equal(color,'rgb(87, 87, 87)','add and remove glyphs are neutral gray in every mode');
+     assert.equal(background,'rgb(240, 240, 240)','add and remove buttons have a common gray surface');
+     assert.equal(chip,'rgba(0, 0, 0, 0)','no colored point chip behind an action icon');
     }
     await tap('#quick-road',mobile);
     assert.equal(await run("roadEnabled && roadEnabledInput.checked && !byId('road-panel').hidden && byId('quick-road').getAttribute('aria-pressed')==='true'"),true);
