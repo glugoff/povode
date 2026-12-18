@@ -852,8 +852,15 @@ try{
     await tap('#quick-tracks',mobile);
     assert.equal(await run("!byId('marks-controls').hidden && !!markPins.get(mapMarks[0])"),true,'a saved mark remains visible outside marks mode');
     await tap('#track-draw',mobile);
-    await run("map.fire('click',{latlng:L.latLng(55.8,49.1)});map.fire('click',{latlng:L.latLng(55.81,49.11)});map.fire('click',{latlng:L.latLng(55.82,49.11)});true");
+    await run("map.fire('click',{latlng:L.latLng(55.8,49.1)});map.fire('click',{latlng:L.latLng(55.81,49.11)});map.setView([55.805,49.105],14,{animate:false});map.panBy([0,105],{animate:false});true");
+    await tap('.track-hit',mobile);
+    await until("drawingTrack?.parts[0].length===3");
+    assert.equal(await run("trackDrawingArmed && drawingTrack.parts[0][2].join(',')==='55.81,49.11' && Math.abs(drawingTrack.parts[0][1][0]-55.805)<.0002"),true,'tapping the draft stroke inserts a point before the original endpoint');
+    await run("map.fire('click',{latlng:L.latLng(55.82,49.11)});true");
+    assert.equal(await run("drawingTrack.parts[0][3].join(',')==='55.82,49.11'"),true,'tapping empty map still appends after insertion');
     await tap('#track-undo',mobile);
+    await tap('#track-undo',mobile);
+    assert.deepEqual(await run("drawingTrack.parts[0]"),[[55.8,49.1],[55.81,49.11]],'undo removes the last additions in time order, even a point inserted in the middle');
     await tap('#track-draw',mobile);
     await tap('#track-draw',mobile);
     await run("addTrackPoint({lat:55.82,lng:49.12});addTrackPoint({lat:55.83,lng:49.13});true");

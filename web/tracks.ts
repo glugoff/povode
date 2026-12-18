@@ -3,6 +3,7 @@ const trackColors=['#7436a3','#b13d58','#35549c','#227049','#a6531f','#636128','
 const automaticTrackColor=(id:number)=>trackColors[(id-1)%trackColors.length];
 let tracks:MapTrack[]=[];
 let trackId=0,drawingTrack:MapTrack|null=null,trackDrawingArmed=false,trackEach=false,importingTracks=false;
+const drawingPointOrder:number[]=[];
 const SHORT_IMPORTED_TRACK=24,TRACK_EDIT_RADIUS=3;
 const trackNumber=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
 function trackDistance(m:number){return m<1000?trackNumber.format(Math.round(m))+' м':trackNumber.format(m/1000)+' км'}
@@ -19,9 +20,9 @@ function updateTrackLength(track:MapTrack){
  const row=byId('track-list').querySelector('[data-track="'+track.id+'"] .track-length');
  if(row)row.textContent=trackDistance(track.meters);
 }
-function trackClickPlacesSomethingElse(){return placingRoutePoint||markPlacing||drawingTrack!==null}
+function trackClickPlacesSomethingElse(track:MapTrack){return placingRoutePoint||markPlacing||(drawingTrack!==null&&drawingTrack!==track)}
 function onTrackStroke(track:MapTrack,part:TrackPart,p:P,focusNode=false){
- if(trackClickPlacesSomethingElse()){
+ if(trackClickPlacesSomethingElse(track)){
   map.fire('click',{latlng:p});return;
  }
  const zoom=map.getZoom();
@@ -37,6 +38,7 @@ function onTrackStroke(track:MapTrack,part:TrackPart,p:P,focusNode=false){
   }
   const point=map.wrapLatLng(p);
   part.splice(index,0,[point.lat,point.lng]);
+  if(drawingTrack===track)drawingPointOrder.push(index);
  }
  if(!track.manual)track.editWindow={part,index};
  paintTrack(track);
@@ -88,7 +90,7 @@ function paintTrack(track:MapTrack){
     };
     if(count<=500)node.on('drag',adjust);
     node.on('dragend',()=>{adjust();node.setLatLng(part[i])});
-    node.on('click',(e:any)=>{if(trackClickPlacesSomethingElse())map.fire('click',{latlng:e.latlng})});
+    node.on('click',(e:any)=>{if(trackClickPlacesSomethingElse(track))map.fire('click',{latlng:e.latlng})});
    }else if(showLabel){
     const node=L.circleMarker([lat,lng],{radius:4,color:'#fff',weight:2,fillColor:track.color,fillOpacity:1,interactive:false})
      .addTo(track.layer).bindTooltip('0 м',labelOptions).openTooltip();
@@ -123,7 +125,7 @@ function syncTracksPanel(){
  reset.disabled=importingTracks;
  draw.hidden=load.hidden=!active;
  byId('track-status').hidden=!active;
- byId('track-undo').hidden=!active||!drawingTrack?.parts[0]?.length;
+ byId('track-undo').hidden=!active||!drawingTrack||!drawingPointOrder.length;
  const toggle=byId('track-intermediate') as HTMLInputElement;
  byId('track-intermediate-row').hidden=!active;
  toggle.checked=trackEach;
@@ -145,13 +147,13 @@ function renderTrackList(){
  syncTracksPanel();
 }
 function removeTrack(t:MapTrack){
- if(drawingTrack===t){drawingTrack=null;trackDrawingArmed=false;trackStatus()}
+ if(drawingTrack===t){drawingTrack=null;trackDrawingArmed=false;drawingPointOrder.length=0;trackStatus()}
  tracks=tracks.filter(x=>x!==t);map.removeLayer(t.layer);
 }
 function finishTrack(){
  const current=drawingTrack;
  if(!trackDrawingArmed&&!current)return;
- trackDrawingArmed=false;drawingTrack=null;
+ trackDrawingArmed=false;drawingTrack=null;drawingPointOrder.length=0;
  if(current&&current.parts[0].length<2)removeTrack(current);
  trackStatus();renderTrackList();
 }
@@ -171,7 +173,7 @@ function addTrackPoint(p:P){
  if(part.length>=500||trackPointCount()>=TRACK_POINTS_LIMIT){trackStatus('Предел точек. Нажми «Готово».');return}
  const next:[number,number]=[Number(p.lat.toFixed(5)),Number(p.lng.toFixed(5))],prev=part[part.length-1];
  if(prev&&prev[0]===next[0]&&prev[1]===next[1])return;
- part.push(next);paintTrack(track);
+ drawingPointOrder.push(part.length);part.push(next);paintTrack(track);
  if(first)renderTrackList();else syncTracksPanel();
 }
 function fitTracks(items:MapTrack[]=tracks){
@@ -247,7 +249,7 @@ function bindTracks(){
  };
  byId('tracks-clear').onclick=()=>{
   if(importingTracks||!tracks.length||!window.confirm('Удалить все треки с этой карты?'))return;
-  drawingTrack=null;trackDrawingArmed=false;trackId=0;
+  drawingTrack=null;trackDrawingArmed=false;drawingPointOrder.length=0;trackId=0;
   for(const track of tracks)map.removeLayer(track.layer);
   tracks=[];trackStatus();renderTrackList();
   byId(mapMode==='tracks'?'track-draw':'quick-tracks').focus({preventScroll:true});
@@ -257,6 +259,8 @@ function bindTracks(){
  file.onchange=()=>{const files=Array.from(file.files??[]);file.value='';void loadTrackFiles(files)};
  byId('track-undo').onclick=()=>{
   if(!drawingTrack)return;
-  drawingTrack.parts[0].pop();paintTrack(drawingTrack);renderTrackList();
+  const index=drawingPointOrder.pop();
+  if(index===undefined)return;
+  drawingTrack.parts[0].splice(index,1);paintTrack(drawingTrack);renderTrackList();
  };
 }
