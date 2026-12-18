@@ -27,6 +27,7 @@
 #about-dialog p{margin:5px 0 12px}
 #about-dialog footer{border-top:1px solid #e4eeec;padding-top:12px;font-size:13px}
 #about-dialog a{color:#075d66}
+.about-help:not([open])>:not(summary){display:none}
 .about-help summary{width:fit-content;color:#075d66;cursor:pointer;min-height:36px;padding:7px 0}
 #about-dialog .about-help p{margin:0 0 8px;font-size:13px;color:#425b60}
 #feedback-fields{border:0;padding:0;margin:0;min-width:0;display:grid;gap:6px}

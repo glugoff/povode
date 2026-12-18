@@ -148,11 +148,13 @@ try{
    const help=await run("document.querySelector('#about-dialog').innerText");
    assert.match(help,/Автор: Авдеев Михаил/u);
    assert.equal(await run("document.querySelector('#about-dialog a[href^=mailto]').getAttribute('href')"),'mailto:glugoff@gmail.com');
-   const tripHelp=await run("aboutDialog.querySelector('.about-help p').textContent");
-   assert.ok(tripHelp.length<180&&!help.includes(tripHelp),'short help is collapsed by default');
+   assert.equal(await run("!aboutDialog.querySelector('.about-help').open && !aboutDialog.querySelector('.about-help p').getClientRects().length"),true,'full help is collapsed by default');
+   for(const term of ['500 м','GeoJSON','Как поделиться'])assert.ok(!help.includes(term),'hidden help must not crowd the info screen: '+term);
    await tap('.about-help summary',mobile);
-   assert.equal(await run("aboutDialog.querySelector('details').open"),true);
+   const fullHelp=await run("aboutDialog.querySelector('.about-help').innerText");
+   for(const term of ['Как пользоваться','Волги и Камы','500 м','Топливо и время в пути','GeoJSON','Как поделиться','не лоция'])assert.ok(fullHelp.includes(term),term);
    await tap('.about-help summary',mobile);
+   assert.equal(await run("!aboutDialog.querySelector('.about-help').open && !!feedbackForm.getClientRects().length"),true,'closing help leaves feedback visible');
    if(!process.env.UI_URL){
     await until("!feedbackFields.disabled");
     await run("feedbackMessage.value='Временная ошибка';feedbackReply.value='test@example.com';true");
@@ -165,7 +167,7 @@ try{
     assert.equal(await run("feedbackMessage.value"),'','successful send clears the form');
    }
    assert.equal(await run("(()=>{const b=aboutDialog.querySelector('.about-close').getBoundingClientRect(),s=aboutDialog.querySelector('.about-close svg').getBoundingClientRect();return Math.abs(b.x+b.width/2-s.x-s.width/2)<.5&&Math.abs(b.y+b.height/2-s.y-s.height/2)<.5})()"),true,'info close icon is centered');
-   for(const term of ['Как пользоваться','Волги и Камы','не для навигации','Обратная связь','Поддержать проект',version,'Что изменилось'])assert.ok(help.includes(term),term);
+   for(const term of ['Подробная справка','Волги и Камы','не для навигации','Обратная связь','Поддержать проект',version,'Что изменилось'])assert.ok(help.includes(term),term);
    assert.equal(await run("(()=>{const r=document.querySelector('dialog').getBoundingClientRect();return r.x>=0&&r.y>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()"),true);
    if(mobile) await tap('#about-dialog .about-close',mobile);
    else for(const type of ['keyDown','keyUp'])await rpc('Input.dispatchKeyEvent',{type,key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
