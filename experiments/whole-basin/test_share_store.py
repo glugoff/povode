@@ -66,6 +66,13 @@ class SharedRoutes(unittest.TestCase):
                 status, mark_share = request(value=marks_only)
                 self.assertEqual(status, 201)
                 self.assertEqual(request("/" + mark_share["id"]), (200, marks_only))
+                hidden_marks = {"options": dict(marks_only["options"], hideMarkLabels="1")}
+                status, hidden_share = request(value=hidden_marks)
+                self.assertEqual(status, 201)
+                self.assertNotEqual(hidden_share["id"], mark_share["id"])
+                self.assertEqual(request("/" + hidden_share["id"]), (200, hidden_marks))
+                self.assertEqual(request(value={"options": dict(marks_only["options"], hideMarkLabels="false")})[0], 400)
+                self.assertEqual(request(value=dict(source, options={"hideMarkLabels": "1"}))[0], 400)
                 tracks_only = {"options": {"tracks": json.dumps(tracks), "trackEach": "1"}}
                 status, track_share = request(value=tracks_only)
                 self.assertEqual(status, 201)

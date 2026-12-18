@@ -18,7 +18,7 @@ MAX_POINTS = 25000
 MAX_DB = 256 * 1024 * 1024
 NUMBER = re.compile(r"(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)\Z")
 COORDINATE = re.compile(r"-?[0-9]{1,3}(?:\.[0-9]{1,5})?\Z")
-TOGGLES = {"double", "roads", "roadDouble", "ruler", "rulerEach", "trackEach", "marks"}
+TOGGLES = {"double", "roads", "roadDouble", "ruler", "rulerEach", "trackEach", "marks", "hideMarkLabels"}
 NUMBERS = {"fuel", "speed", "fuelPrice", "roadFuel", "roadSpeed", "roadFuelPrice"}
 MARK_COLORS = frozenset({"red", "amber", "green", "teal", "blue", "purple"})
 COORDINATES = {"via": (1, 24), "roadVia": (2, 26), "line": (1, 100)}
@@ -101,6 +101,8 @@ def validate_options(raw):
             raise ValueError()
         clean[key] = value
     if "roadVia" in clean and clean.get("roads") != "1":
+        raise ValueError()
+    if "hideMarkLabels" in clean and (clean.get("marks") != "1" or "markers" not in clean):
         raise ValueError()
     if "markers" in clean and clean.get("marks") != "1":
         raise ValueError()

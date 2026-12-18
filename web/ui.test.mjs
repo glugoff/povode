@@ -737,6 +737,11 @@ try{
     await run("map.fire('click',{latlng:L.latLng(55.84,49.16)});true");
     assert.equal(await run("JSON.stringify(mapMarks[0])"),placed,'a bare map tap leaves the new marker in place');
     assert.equal(await run("document.querySelector('.map-note-label').textContent"),'<b>Лагерь</b>');
+    assert.equal(await run("byId('mark-labels').checked && !byId('mark-labels-row').hidden"),true,'labels are visible by default');
+    await tap('#mark-labels',mobile);
+    assert.equal(await run("markLabelsHidden && !document.querySelector('.map-note-label') && markPins.size===1 && byId('mark-1').textContent.includes('Лагерь')"),true,'hide labels leaves map pins and editable list rows');
+    await tap('#mark-labels',mobile);
+    assert.equal(await run("!markLabelsHidden && document.querySelector('.map-note-label').textContent"),'<b>Лагерь</b>','show restores the text');
     assert.equal(await run("(()=>{const r=document.querySelector('.map-note-label').getBoundingClientRect();return r.width>65&&r.height<38})()"),true,'short marker labels are horizontal');
     assert.equal(await run("(()=>{const original=mapMarks[0].label;mapMarks[0].label='Длинная подпись для проверки переноса слов на карте';renderMapMarks();const r=document.querySelector('.map-note-label').getBoundingClientRect();mapMarks[0].label=original;renderMapMarks();return r.width<=160&&r.width>65&&r.height>=38})()"),true,'long marker labels wrap at the width limit');
     assert.equal(await run("!document.querySelector('.map-note-label b') && !points.a && !roadPoints.a"),true);
@@ -853,7 +858,7 @@ try{
     await input('object-name','Точка');
     await tap('#object-save',mobile);
     await until("mapMarks.length===1 && !byId('object-dialog').open");
-    let marksOnlyLink;
+    let marksOnlyLink, hiddenMarksLink;
     if(process.env.UI_SHARE==='1'){
      await run("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{write:async i=>{window.marksOnlyLink=await (await i[0].getType('text/plain')).text()}}});true");
      await tap('#share',mobile);
@@ -862,7 +867,15 @@ try{
      const options=await optionsFor(marksOnlyLink);
      assert.equal(options.get('marks'),'1');
      assert.equal(JSON.parse(options.get('markers')).length,1);
-     assert.equal(options.has('tracks')||options.has('roadVia'),false);
+     assert.equal(options.has('tracks')||options.has('roadVia')||options.has('hideMarkLabels'),false);
+     await tap('#mark-labels',mobile);
+     await run("window.marksOnlyLink='';true");
+     await tap('#share',mobile);
+     await until("!!window.marksOnlyLink");
+     hiddenMarksLink=await run("window.marksOnlyLink");
+     assert.notEqual(hiddenMarksLink,marksOnlyLink);
+     assert.equal((await optionsFor(hiddenMarksLink)).get('hideMarkLabels'),'1');
+     await tap('#mark-labels',mobile);
     }
     await tap('#quick-tracks',mobile);
     assert.equal(await run("!byId('marks-controls').hidden && !!markPins.get(mapMarks[0])"),true,'a saved mark remains visible outside marks mode');
@@ -1001,7 +1014,12 @@ try{
      await until("location.href==='about:blank'");
      await rpc('Page.navigate',{url:marksOnlyLink});
      await until("typeof marksEnabled!=='undefined' && mapMarks.length===1 && !!markPins.get(mapMarks[0])");
-     assert.equal(await run("!snapshot && !roadLine && tracks.length===0 && !byId('share').hidden"),true,'mark-only link opens and is shareable again');
+     assert.equal(await run("!snapshot && !roadLine && tracks.length===0 && !byId('share').hidden && document.querySelectorAll('.map-note-label').length===1"),true,'existing mark-only links still show labels');
+     await rpc('Page.navigate',{url:'about:blank'});
+     await until("location.href==='about:blank'");
+     await rpc('Page.navigate',{url:hiddenMarksLink});
+     await until("typeof marksEnabled!=='undefined' && mapMarks.length===1 && !!markPins.get(mapMarks[0])");
+     assert.equal(await run("markLabelsHidden && !byId('mark-labels').checked && !document.querySelector('.map-note-label')"),true,'a fresh session restores the shared hidden labels');
      assert.equal(await run("byId('tracks-clear').hidden && !byId('marks-clear').hidden"),true,'reset buttons only show for populated sections');
      await run("mapMarks.push({lat:55.82,lng:49.12,label:'Second mark'});renderMapMarks();window.confirm=()=>false;true");
      await tap('#marks-clear',mobile);
@@ -1014,7 +1032,7 @@ try{
      await run("addTrackPoint({lat:55.83,lng:49.13});window.removedTrackLayers=tracks.map(t=>t.layer);true");
      await tap('#tracks-clear',mobile);
      assert.equal(await run("tracks.length===0 && !drawingTrack && !trackDrawingArmed && removedTrackLayers.every(layer=>!map.hasLayer(layer)) && byId('tracks-clear').hidden && byId('share').hidden"),true,'reset clears imported, drawn and in-progress tracks with no active drawing');
-     assert.equal(await run("location.href"),marksOnlyLink,'bulk reset does not replace the original shared URL');
+     assert.equal(await run("location.href"),hiddenMarksLink,'bulk reset does not replace the original shared URL');
      await run("(()=>{map.setView([55.8,49.164],17,{animate:false});const p=Array.from({length:600},(_,i)=>[55.8,49.1+i*.0002]);const t=createTrack({name:'Dense',parts:[p],manual:false});paintTrack(t);return true})()");
      assert.equal(await run("tracks[0].layer.getLayers().filter(l=>Number.isInteger(l.options?.trackVertex)).length"),0,'dense imports do not render all edit handles');
      await run("tracks[0].layer.getLayers().find(l=>l.options?.className==='track-hit').fire('click',{latlng:L.latLng(55.8,49.1639)});true");

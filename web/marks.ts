@@ -18,7 +18,7 @@ function randomMapColor(previous?:MarkColor):MarkColor{
 }
 type MapMark=P&{label:string;color?:MarkColor};
 const MARK_LIMIT=30;
-let marksEnabled=false,markPlacing=false,mapMarks:MapMark[]=[];
+let marksEnabled=false,markPlacing=false,markLabelsHidden=false,mapMarks:MapMark[]=[];
 let marksLayer:any, markTarget:MapMark|null=null;
 const markPins=new Map<MapMark,any>();
 function readMapMarks(raw:string|null):MapMark[]{
@@ -68,6 +68,8 @@ function renderMapMarks(){
  const list=byId('mark-stops');list.replaceChildren();
  (byId('mark-add') as HTMLButtonElement).disabled=mapMarks.length>=MARK_LIMIT;
  byId('marks-clear').hidden=!marksEnabled||mapMarks.length===0;
+ byId('mark-labels-row').hidden=!marksEnabled||mapMarks.length===0;
+ (byId('mark-labels') as HTMLInputElement).checked=!markLabelsHidden;
  if(!marksEnabled){updateShareButton();return}
  mapMarks.forEach((mark,i)=>{
   const number=String(i+1), color=markColor(i,mark.color);
@@ -87,7 +89,7 @@ function renderMapMarks(){
   const pin=L.marker([mark.lat,mark.lng],{draggable:true,autoPan:true,bubblingMouseEvents:false,
    title:'Перетащить метку: '+mark.label,alt:'Метка '+number+': '+mark.label,
    icon:L.divIcon({className:'div-point',html:dot,iconSize:[24,24],iconAnchor:[12,12]})});
-  pin.bindTooltip(label,{permanent:true,interactive:true,bubblingMouseEvents:false,direction:'auto',offset:[9,0],className:'map-note-label'});
+  if(!markLabelsHidden)pin.bindTooltip(label,{permanent:true,interactive:true,bubblingMouseEvents:false,direction:'auto',offset:[9,0],className:'map-note-label'});
   pin.on('tooltipopen',({tooltip}:any)=>{
    const el=tooltip.getElement() as HTMLElement;
    if(!el||el.dataset.editBound)return;
@@ -153,6 +155,8 @@ function removeMapMark(mark:MapMark){
 function bindMarksControls(){
  marksLayer=L.layerGroup().addTo(map);
  const add=byId('mark-add');
+ const labels=byId('mark-labels') as HTMLInputElement;
+ labels.onchange=()=>{markLabelsHidden=!labels.checked;renderMapMarks()};
  byId('marks-clear').onclick=()=>{
   if(!marksEnabled||!mapMarks.length||!window.confirm('Удалить все метки с этой карты?'))return;
   mapMarks=[];cancelMarkPlacement();renderMapMarks();paintPointSelection();

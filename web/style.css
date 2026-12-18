@@ -309,13 +309,15 @@
 .quick-modes #share[hidden]{display:none}
 @media (min-width:310px){.quick-modes{flex-wrap:nowrap}}
 @media (max-width:360px){.quick-modes{padding-inline:4px;gap:4px}}
-.track-intermediate{display:flex;align-items:center;gap:7px;min-height:44px;width:max-content;max-width:100%;padding:0 6px;font-size:12px;color:#52686f;cursor:pointer;touch-action:manipulation}
-.track-intermediate[hidden]{display:none}
-.track-intermediate input{width:29px;height:17px;margin:0;appearance:none;border:1px solid #939aa6;border-radius:20px;background:#e5e9ec;position:relative;cursor:pointer}
-.track-intermediate input::before{content:"";position:absolute;left:2px;top:2px;width:11px;height:11px;border-radius:50%;background:#687681;transition:transform .12s}
-.track-intermediate input:checked{background:#f1e5fa;border-color:#9468ab}
-.track-intermediate input:checked::before{transform:translateX(12px);background:#7436a3}
-.track-intermediate input:focus-visible{outline:2px solid #7436a3;outline-offset:3px}
+.map-option-switch{display:flex;align-items:center;gap:7px;min-height:44px;width:max-content;max-width:100%;padding:0 6px;font-size:12px;color:#52686f;cursor:pointer;touch-action:manipulation}
+.map-option-switch[hidden]{display:none}
+.map-option-switch input{width:29px;height:17px;margin:0;appearance:none;border:1px solid #939aa6;border-radius:20px;background:#e5e9ec;position:relative;cursor:pointer}
+.map-option-switch input::before{content:"";position:absolute;left:2px;top:2px;width:11px;height:11px;border-radius:50%;background:#687681;transition:transform .12s}
+.map-option-switch{--switch-fill:#f1e5fa;--switch-border:#9468ab;--switch-dot:#7436a3}
+.mark-labels-switch{--switch-fill:#f8e4ed;--switch-border:#c389a1;--switch-dot:#822f52}
+.map-option-switch input:checked{background:var(--switch-fill);border-color:var(--switch-border)}
+.map-option-switch input:checked::before{transform:translateX(12px);background:var(--switch-dot)}
+.map-option-switch input:focus-visible{outline:2px solid var(--switch-dot);outline-offset:3px}
 @media (max-width:600px), (hover:none) and (pointer:coarse) and (max-height:480px){
  .panel>#share-toast:not(:empty){padding:0 8px 8px}
 }

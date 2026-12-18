@@ -684,7 +684,13 @@ async function copyShare(trigger:HTMLElement){
  sending=true;shareTrigger=trigger;trigger.setAttribute('aria-busy','true');
  if(s?.via?.length)trip.set('via',s.via.map(p=>p.map(x=>Number(x.toFixed(5))).join(',')).join(';'));
  if(trackEach)trip.set('trackEach','1');
- if(marksEnabled){trip.set('marks','1');if(mapMarks.length)trip.set('markers',JSON.stringify(mapMarks.map(m=>[Number(m.lat.toFixed(5)),Number(m.lng.toFixed(5)),m.label,...(m.color?[m.color]:[])])))}
+ if(marksEnabled){
+  trip.set('marks','1');
+  if(mapMarks.length){
+   trip.set('markers',JSON.stringify(mapMarks.map(m=>[Number(m.lat.toFixed(5)),Number(m.lng.toFixed(5)),m.label,...(m.color?[m.color]:[])])));
+   if(markLabelsHidden)trip.set('hideMarkLabels','1');
+  }
+ }
  const link=saveLink(s,trip);
  // Start the clipboard operation in the click handler for browsers that
  // require user activation even while the network response is pending.
@@ -773,7 +779,10 @@ function restoreMapOptions(params:URLSearchParams){
    byId('road-status').textContent='';
   }
  }
- if(params.get('marks')==='1'){mapMarks=readMapMarks(params.get('markers'));setMarksEnabled(true)}
+ if(params.get('marks')==='1'){
+  mapMarks=readMapMarks(params.get('markers'));markLabelsHidden=params.get('hideMarkLabels')==='1';
+  if(marksEnabled)renderMapMarks();else setMarksEnabled(true);
+ }
  if(!tripDialog.open)resetTripDraft();
  restoreTracks(params);
  updateTrip();
