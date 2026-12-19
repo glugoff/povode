@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"math"
@@ -69,7 +70,7 @@ func routeCells(vals url.Values) []string {
 }
 
 func collectStats(next http.Handler, dest *url.URL) http.Handler {
-	queue := make(chan countKey, 512)
+	queue := make(chan countRow, 512)
 	target := *dest
 	target.Path = "/internal/counts"
 	ticker := time.NewTicker(3 * time.Second)
@@ -77,13 +78,22 @@ func collectStats(next http.Handler, dest *url.URL) http.Handler {
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	go func() {
 		points := make(map[countKey]int)
+		merge := func(row countRow) {
+			if len(points) < 1024 || points[row.countKey] > 0 {
+				points[row.countKey] = min(100000, points[row.countKey]+row.N)
+			}
+		}
+		sampler := memorySampler{root: "/sys/fs/cgroup/system.slice/water-distance-router.service"}
+		var nextSample time.Time
 		for {
 			select {
-			case k := <-queue:
-				if len(points) < 1024 || points[k] > 0 {
-					points[k]++
+			case row := <-queue:
+				merge(row)
+			case at := <-ticker.C:
+				if !at.Before(nextSample) {
+					sampler.sample(at, merge)
+					nextSample = at.Add(time.Minute)
 				}
-			case <-ticker.C:
 				if len(points) == 0 {
 					continue
 				}
@@ -103,15 +113,20 @@ func collectStats(next http.Handler, dest *url.URL) http.Handler {
 			}
 		}
 	}()
-	return statsHandler(next, func(k countKey) {
+	enqueue := func(row countRow) {
 		select {
-		case queue <- k:
+		case queue <- row:
 		default:
 		}
-	}, time.Now)
+	}
+	return statsWithOps(next, func(k countKey) { enqueue(countRow{k, 1}) }, enqueue, time.Now)
 }
 
 func statsHandler(next http.Handler, add func(countKey), now func() time.Time) http.Handler {
+	return statsWithOps(next, add, func(countRow) {}, now)
+}
+
+func statsWithOps(next http.Handler, add func(countKey), addOps func(countRow), now func() time.Time) http.Handler {
 	return http.HandlerFunc(func(out http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
 		isHome := r.Method == "GET" && p == "/" && (r.Header.Get("Sec-Fetch-Mode") == "navigate" || strings.Contains(r.Header.Get("Accept"), "text/html"))
@@ -135,7 +150,22 @@ func statsHandler(next http.Handler, add func(countKey), now func() time.Time) h
 				http.SetCookie(w, &http.Cookie{Name: "pv_stats_day", Value: day, Path: "/", Expires: midnight, Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 			}
 		}
+		var o routeObservation
+		if isCalc {
+			r = r.WithContext(context.WithValue(r.Context(), observationKey{}, &o))
+		}
 		next.ServeHTTP(w, r)
+		if isCalc {
+			if strings.HasPrefix(w.Header().Get("Content-Type"), routeStream) {
+				w.code = o.status
+			}
+			if o.code == "" {
+				var body struct{ Code string }
+				_ = json.Unmarshal(w.body, &body)
+				o.code = body.Code
+			}
+			reportRouteOps(when, &o, w.code, o.code, addOps)
+		}
 		switch {
 		case isHome && (w.code == 200 || w.code == 304):
 			tally("views", "")
@@ -151,16 +181,16 @@ func statsHandler(next http.Handler, add func(countKey), now func() time.Time) h
 			case 200:
 				tally("route_ok", "")
 			case 422, 503:
-				var msg struct{ Code string }
-				_ = json.Unmarshal(w.body, &msg)
-				switch msg.Code {
+				switch o.code {
 				case "point_not_in_water", "no_connected_path", "query_budget_exceeded":
-					tally(msg.Code, "")
+					tally(o.code, "")
 					for _, c := range routeCells(r.URL.Query()) {
-						tally(msg.Code, c)
+						tally(o.code, c)
 					}
 				case "busy", "router_unavailable":
-					tally(msg.Code, "")
+					tally(o.code, "")
+				case "queue_timeout":
+					tally("busy", "")
 				default:
 					tally("route_other", "")
 				}

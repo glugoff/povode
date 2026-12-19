@@ -43,3 +43,23 @@ test('changing pins aborts while waiting, with no new request', async () => {
  await assert.rejects(f.run(c.signal),{name:'AbortError'});
  assert.deepEqual(f.stats(),[1,1]);
 });
+
+test('water queue streams real state changes and a fragmented result', async () => {
+ const enc=new TextEncoder(), states=[];
+ const frames=['event: queued\nda','ta: {}\n\nevent: running\ndata: {}\n\n','event: result\ndata: {"status":200,','"body":{"DistanceM":123}}\n\n'];
+ const fetchWaterRoute=vm.runInNewContext(src+'\nfetchWaterRoute',{TextDecoder,Response,fetch:async(url,init)=>{
+  assert.equal(init.headers.Accept,'text/event-stream');
+  return new Response(new ReadableStream({start(c){for(const f of frames)c.enqueue(enc.encode(f));c.close()}}),{headers:{'Content-Type':'text/event-stream'}});
+ }});
+ const response=await fetchWaterRoute('/api/route',new AbortController().signal,s=>states.push(s));
+ assert.deepEqual(states,['queued','running']);
+ assert.deepEqual(await response.json(),{DistanceM:123});
+});
+
+test('legacy JSON and queue-full responses need no polling', async () => {
+ for(const status of [200,503]){
+  const original=reply(status,status===503?'busy':'ok');
+  const fetchWaterRoute=vm.runInNewContext(src+'\nfetchWaterRoute',{fetch:async()=>original});
+  assert.equal(await fetchWaterRoute('/api/route',new AbortController().signal,()=>assert.fail()),original);
+ }
+});

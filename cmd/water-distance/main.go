@@ -35,9 +35,9 @@ func handler(assetDir string, backend *url.URL) http.Handler {
 	p.ErrorHandler = func(w http.ResponseWriter, _ *http.Request, _ error) {
 		errJSON(w, 503, "router_unavailable", "Расчёт маршрутов временно недоступен.")
 	}
-	routes := make(chan struct{}, 1)
+	routes := &routeGate{}
 	// Two upstream connections allow a probe even while the single route is running.
-	// Snap also uses the slot; rejecting excess work avoids a queue on a small VPS.
+	// Snap uses the same slot but never waits in the route queue.
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
@@ -53,14 +53,22 @@ func handler(assetDir string, backend *url.URL) http.Handler {
 				return
 			}
 			if r.URL.Path != "/healthz" {
-				select {
-				case routes <- struct{}{}:
-					defer func() { <-routes }()
-				default:
+				stream := r.URL.Path == "/api/route" && r.Header.Get("Accept") == routeStream
+				o := observeRoute(r)
+				ticket, queued := routes.enter(stream)
+				if ticket == nil {
+					o.rejected = true
 					w.Header().Set("Retry-After", "1")
 					errJSON(w, 503, "busy", "Расчёт занят. Попробуй ещё раз через секунду.")
 					return
 				}
+				defer routes.leave(ticket)
+				if stream {
+					streamRoute(w, r, ticket, queued, p.Transport, backend, o)
+					return
+				}
+				start := time.Now()
+				defer func() { o.running = time.Since(start) }()
 			}
 			p.ServeHTTP(w, r)
 		default:

@@ -311,7 +311,11 @@ async function route(fit=true,keepPins=false){
    const args=new URLSearchParams({alat:start.lat.toFixed(6),alon:map.wrapLatLng(start).lng.toFixed(6),blat:end.lat.toFixed(6),blon:map.wrapLatLng(end).lng.toFixed(6)});
    const leg=sequence[i-1].toUpperCase()+' → '+sequence[i].toUpperCase();
    if(sequence.length>2)statusEl.textContent='Считаю участок '+leg+'…';
-   const res=await fetchWhenReady('/api/route?'+args,current.signal,showBusy);
+   const res=await fetchWaterRoute('/api/route?'+args,current.signal,state=>{
+    if(pending!==current)return;
+    const label=sequence.length>2?'участок '+leg:'маршрут по воде';
+    statusEl.textContent=(state==='queued'?'В очереди: ':'Считаю ')+label+'…';
+   });
    const v=await res.json() as Result&{error?:string};
    if(pending!==current)return;
    if(!res.ok||!v.Route?.length||!Number.isFinite(v.DistanceM)){

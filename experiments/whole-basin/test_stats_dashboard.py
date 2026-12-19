@@ -41,6 +41,13 @@ class DashboardTest(unittest.TestCase):
                 try:
                     self.assertEqual(call("POST","/internal/counts",data,headers)[0],204)
                     self.assertEqual(call("POST","/internal/counts",data.replace("55,49","55.123,49"),headers)[0],400)
+                    ops=json.dumps([{"Day":day,"Kind":"op_queued","Cell":"h08","N":2},
+                                    {"Day":day,"Kind":"op_wait_ms","Cell":"h08","N":4000},
+                                    {"Day":day,"Kind":"op_mem_samples","Cell":"h08","N":2},
+                                    {"Day":day,"Kind":"op_mem_mb","Cell":"h08","N":740}])
+                    self.assertEqual(call("POST","/internal/counts",ops,headers)[0],204)
+                    self.assertEqual(call("POST","/internal/counts",ops.replace("h08","h99"),headers)[0],400)
+                    self.assertNotIn("Очередь и нагрузка",call("GET","/stats")[1])
                     self.assertNotIn("Причины отказов",call("GET","/stats")[1])
                     self.assertEqual(call("POST","/stats",urlencode({"password":password}),{"Content-Type":login["Content-Type"]})[0],403)
                     for origin,site in (("null","cross-site"),("https://foreign.test","same-origin"),("null","same-site")):
@@ -55,6 +62,9 @@ class DashboardTest(unittest.TestCase):
                         code,body,r=call("GET",f"/stats?days={days}",headers=auth)
                         self.assertEqual(code,200)
                         self.assertIn("Причины отказов",body)
+                        self.assertIn("Очередь и нагрузка",body)
+                        self.assertIn("370 МиБ",body)
+                        self.assertIn("2.00 с",body)
                         self.assertIn("55…56°, 49…50°",body)
                         self.assertEqual(r["Cache-Control"],"no-store")
                         self.assertEqual(r["Referrer-Policy"],"same-origin")

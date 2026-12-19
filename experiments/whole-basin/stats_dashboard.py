@@ -24,6 +24,12 @@ LABELS = {
     "router_unavailable": "Движок недоступен", "route_bad": "Некорректные точки",
     "route_other": "Прочие ошибки",
 }
+OPS = frozenset((
+    "op_queued", "op_wait_ms", "op_full", "op_canceled", "op_runs", "op_run_ms",
+    "op_ok", "op_timeout", "op_unavailable", "op_mem_samples", "op_mem_mb",
+    "op_mem_pressure", "op_mem_high", "op_oom",
+))
+HOUR = re.compile(r"h(?:[01][0-9]|2[0-3])")
 GEO = ("point_not_in_water", "no_connected_path", "query_budget_exceeded")
 FAIL = GEO + ("busy", "router_unavailable", "route_bad", "route_other")
 CSS = """
@@ -56,9 +62,12 @@ def clean_rows(rows, day):
         if not isinstance(r,dict) or set(r)!={"Day","Kind","Cell","N"}:
             raise ValueError()
         d,k,c,n=(r[x] for x in ("Day","Kind","Cell","N"))
-        if d not in (day.isoformat(),(day-timedelta(days=1)).isoformat()) or not isinstance(k,str) or k not in LABELS or type(n) is not int or not 1<=n<=100_000:
+        if d not in (day.isoformat(),(day-timedelta(days=1)).isoformat()) or not isinstance(k,str) or (k not in LABELS and k not in OPS) or type(n) is not int or not 1<=n<=100_000:
             raise ValueError()
-        if c!="":
+        if k in OPS:
+            if not isinstance(c,str) or not HOUR.fullmatch(c):
+                raise ValueError()
+        elif c!="":
             if k not in GEO or not isinstance(c,str) or not re.fullmatch(r"-?\d{1,3},-?\d{1,3}",c):
                 raise ValueError()
             lat,lon=map(int,c.split(","))
@@ -140,6 +149,33 @@ def chart(rows, monthly):
             'aria-label="Динамика открытий карты, успешных и неудачных расчётов; точные значения в таблице ниже">'
             +"".join(lines)+'</svg></div><div class="legend">'+legend+'</div></section>')
 
+def operational(db, end):
+    raw=db.execute("""SELECT day,cell,kind,n FROM aggregate
+                      WHERE day>=? AND cell GLOB 'h[0-9][0-9]'
+                      ORDER BY day DESC,cell DESC""",(str(end-timedelta(days=1)),)).fetchall()
+    hours={}
+    for day,hour,kind,n in raw:
+        hours.setdefault((day,hour),{})[kind]=n
+    rendered=[]
+    for (day,hour),counts in hours.items():
+        get=lambda kind: counts.get("op_"+kind,0)
+        mem=get("mem_samples")
+        mem_text=f'{get("mem_mb")/mem:.0f} МиБ' if mem else "—"
+        run=f'{get("run_ms")/get("runs")/1000:.2f} с' if get("runs") else "—"
+        wait=f'{get("wait_ms")/get("queued")/1000:.2f} с' if get("queued") else "—"
+        cells=(f'{day[8:10]}.{day[5:7]} {hour[1:]}:00',get("ok"),get("queued"),get("full"),
+               get("canceled"),get("timeout"),get("unavailable"),wait,run,mem_text,
+               f'{get("mem_pressure")}/{mem}' if mem else "—",get("mem_high"),get("oom"))
+        rendered.append("<tr>"+"".join(f"<td>{html.escape(str(c))}</td>" for c in cells)+"</tr>")
+    if not rendered:
+        rendered=['<tr><td colspan="13">Новые показатели ещё не накопились.</td></tr>']
+    heads=("Час","Успешно","Ждали","Занято","Отмены","Таймауты","Движок недоступен","Среднее ожидание",
+           "Средний расчёт","ОЗУ движка","Замеры с давлением","Срабатывания мягкого лимита","OOM")
+    return ('<section><h2>Очередь и нагрузка</h2><p class="muted">Сегодня и вчера, по Москве. '
+            'ОЗУ движка и давление замеряются раз в минуту. Расчёты и ожидание считаются по участкам.</p>'
+            '<div class="scroll"><table><thead><tr>'+"".join(f"<th>{h}</th>" for h in heads)+
+            '</tr></thead><tbody>'+"".join(rendered)+'</tbody></table></div></section>')
+
 def dashboard(db, days):
     end=today()
     monthly=days is None
@@ -156,7 +192,7 @@ def dashboard(db, days):
         history.append('<tr><td colspan="6">Пока нет данных за этот период.</td></tr>')
     reason="".join(f'<tr><td>{LABELS[k]}</td><td>{totals.get(k,0)}</td></tr>' for k in FAIL)
     geo_start=end-timedelta(days=180 if monthly else days-1)
-    cells=db.execute("SELECT cell,kind,SUM(n) AS count FROM aggregate WHERE day>=? AND cell<>'' GROUP BY cell,kind ORDER BY count DESC,cell LIMIT 20",(str(geo_start),)).fetchall()
+    cells=db.execute("SELECT cell,kind,SUM(n) AS count FROM aggregate WHERE day>=? AND instr(cell,',')>0 GROUP BY cell,kind ORDER BY count DESC,cell LIMIT 20",(str(geo_start),)).fetchall()
     area=[]
     for cell,k,n in cells:
         a,b=map(int,cell.split(","))
@@ -165,7 +201,7 @@ def dashboard(db, days):
     geo_note=" Показаны только последние 180 дней." if monthly else ""
     return page("Статистика",'<h1>Статистика «По воде»</h1><p class="muted">Дни по Москве. Данные собираются с момента включения.</p>'+nav
         +'<div class="grid">'+blocks+'</div><p class="muted">Оценка браузеров суммируется по дням, а не по людям: у браузера только отметка о визите до полуночи. Повторные расчёты, включая перетаскивание, считаются отдельно.</p>'
-        +chart(rows,monthly)
+        +operational(db,end)+chart(rows,monthly)
         +'<section><h2>Причины отказов</h2><table><thead><tr><th>Причина</th><th>Попытки</th></tr></thead><tbody>'+reason+'</tbody></table></section>'
         +'<section><h2>Где не построилось</h2><p class="muted">Клетки 1 × 1° вокруг А и Б, не точные точки. Одна попытка может попасть в два района. Сетевые ошибки сюда не входят.'+geo_note+'</p>'
         +'<div class="scroll"><table><thead><tr><th>Район на карте</th><th>Причина</th><th>Попытки</th></tr></thead><tbody>'+focus+'</tbody></table></div></section>'
@@ -266,7 +302,8 @@ class Handler(BaseHTTPRequestHandler):
             with self.server.db:
                 self.server.db.executemany(UPSERT,rows)
                 if self.server.last_prune!=d:
-                    self.server.db.execute("DELETE FROM aggregate WHERE cell<>'' AND day<?",(str(d-timedelta(days=180)),))
+                    self.server.db.execute("DELETE FROM aggregate WHERE instr(cell,',')>0 AND day<?",(str(d-timedelta(days=180)),))
+                    self.server.db.execute("DELETE FROM aggregate WHERE cell GLOB 'h[0-9][0-9]' AND day<?",(str(d-timedelta(days=14)),))
                     self.server.last_prune=d
         except (ValueError,TimeoutError,RecursionError):
             return self.send(400)
