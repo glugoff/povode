@@ -499,12 +499,13 @@ try{
     await run("map.fire('click',{latlng:L.latLng(55.8,49.1)});true");
     assert.equal(await run("!roadPoints.a && active===null"),true);
     await tap('#road-a',mobile);
-    await run("window.roadNativeFetch=window.fetch;window.roadCalls=0;window.fetch=(url,options)=>{if(url!=='/api/road')return roadNativeFetch(url,options);window.roadCalls++;window.roadBody=JSON.parse(options.body);return Promise.resolve(new Response(JSON.stringify({route:[[55.8,49.1],[55.81,49.11]],distanceM:1700,points:[[55.8,49.1],[55.81,49.11]]})))};map.fire('click',{latlng:L.latLng(55.8,49.1)});true");
+    await run("window.roadNativeFetch=window.fetch;window.roadCalls=0;window.fetch=(url,options)=>{if(url!=='/api/road')return roadNativeFetch(url,options);window.roadCalls++;window.roadBody=JSON.parse(options.body);return Promise.resolve(new Response(JSON.stringify({route:[[55.8,49.1],[55.807,49.102],[55.811,49.105],[55.81,49.11]],distanceM:1700,points:[[55.8,49.1],[55.81,49.11]]})))};map.fire('click',{latlng:L.latLng(55.8,49.1)});true");
     assert.equal(await run("roadActive==='b' && byId('road-b').getClientRects().length===1"),true,'placing road A reveals and selects B');
     assert.equal(await run("window.roadCalls"),0);
     await run("map.fire('click',{latlng:L.latLng(55.81,49.11)});true");
     await until("!byId('road-distance').hidden && roadLine.getLayers().length===2");
     assert.deepEqual(await run("window.roadBody"),{a:{lat:55.8,lng:49.1},b:{lat:55.81,lng:49.11}});
+    assert.equal(await run("roadMeters===1700 && roadLine.getLayers().every(p=>p.options.smoothFactor===0 && p.getLatLngs().length===4)"),true,'both strokes preserve road bends without changing the engine distance');
     assert.equal(await run("JSON.stringify(snapshot)"),water,'road calculation does not change the water route');
     const waterTrip=await run("JSON.stringify([appliedTrip,appliedDouble])");
     assert.equal(await run("byId('road-trip-summary').hidden"),true);

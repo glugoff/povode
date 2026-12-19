@@ -133,11 +133,11 @@ async function calculateRoad(fit:boolean){
   if(roadPending!==current||!roadEnabled)return;
   if(!res.ok||!v.route||v.route.length<2||typeof v.distanceM!=='number'||!Number.isFinite(v.distanceM))throw new Error(v.error||'Не удалось рассчитать расстояние по дорогам.');
   const path=v.route;
-  const outline=L.polyline(path,{color:'#fff',weight:8,bubblingMouseEvents:false});
+  const outline=L.polyline(path,{color:'#fff',weight:8,bubblingMouseEvents:false,smoothFactor:0});
   outline.on('click',(e:any)=>onRouteStroke(e,p=>insertRoadStop(p,path),roadKeys.every(k=>!!roadPoints[k]),true));
   roadLine=L.featureGroup([
    outline,
-   L.polyline(v.route,{color:'#926015',weight:4,interactive:false})
+   L.polyline(path,{color:'#926015',weight:4,interactive:false,smoothFactor:0})
   ]).addTo(map);
   if(v.points?.length===requestKeys.length){
    requestKeys.forEach((key,i)=>{

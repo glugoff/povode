@@ -10,6 +10,8 @@ from urllib.request import Request, urlopen
 ORIGIN = 'https://povode.duckdns.org'
 UPSTREAM = 'https://routing.openstreetmap.de/routed-car/route/v1/driving/'
 MAX_RESPONSE = 768 * 1024
+MAX_POINTS = 30000
+REQUEST_INTERVAL = 1.1
 LIMIT_LOCK = threading.Lock()
 SLOTS = threading.BoundedSemaphore(4)
 last_request = float('-inf')
@@ -35,13 +37,57 @@ def pair(value):
     return [lat, lng]
 
 
+class RouteTooLarge(ValueError):
+    pass
+
+
+def claim_request(wait=False):
+    global last_request
+    with LIMIT_LOCK:
+        previous = last_request
+    while True:
+        with LIMIT_LOCK:
+            now = time.monotonic()
+            delay = last_request + REQUEST_INTERVAL - now
+            if delay <= 0:
+                last_request = now
+                return True
+            if not wait or last_request != previous:
+                return False
+        time.sleep(delay)
+
+
+def request_route(query, radiuses, overview, expected_stops):
+    req = Request(UPSTREAM + query + '?overview=' + overview + '&geometries=geojson&steps=false&radiuses=' + radiuses + '&generate_hints=false',
+                  headers={'User-Agent': 'Povode/0.8.1 (https://povode.duckdns.org/)', 'Referer': ORIGIN + '/'})
+    try:
+        upstream = urlopen(req, timeout=7)
+    except HTTPError as e:
+        if e.code != 400:
+            e.close()
+            raise
+        upstream = e
+    with upstream as response:
+        raw = response.read(MAX_RESPONSE + 1)
+    if len(raw) > MAX_RESPONSE:
+        raise RouteTooLarge
+    reply = json.loads(raw)
+    if reply.get('code') in ('NoRoute', 'NoSegment'):
+        return None
+    if reply.get('code') != 'Ok':
+        raise ValueError('routing failed')
+    return normalize(reply, expected_stops)
+
+
 def normalize(data, expected_stops=2):
     route = data['routes'][0]
     distance = route['distance']
     if type(distance) not in (int, float) or not 0 <= distance <= 50_000_000 or not math.isfinite(distance):
         raise ValueError('bad distance')
     shape = route['geometry']['coordinates']
-    if not 2 <= len(shape) <= 30000:
+    if len(shape) > MAX_POINTS:
+        raise RouteTooLarge
+    if len(shape) < 2:
         raise ValueError('bad geometry size')
     stops = data['waypoints']
     if len(stops) != expected_stops:
@@ -79,7 +125,6 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(404, {'error': 'Страница не найдена.'})
 
     def do_POST(self):
-        global last_request
         if self.path != '/api/road':
             return self.send_json(404, {'error': 'Страница не найдена.'})
         if self.headers.get('Origin', ORIGIN) != ORIGIN or self.headers.get('Sec-Fetch-Site') == 'cross-site':
@@ -102,35 +147,22 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, TypeError, UnicodeError, TimeoutError):
             return self.send_json(400, {'error': 'Проверь координаты точек A и B.'})
 
-        with LIMIT_LOCK:
-            now = time.monotonic()
-            permitted = now - last_request >= 1.1
-            if permitted:
-                last_request = now
-        if not permitted:
+        if not claim_request():
             return self.send_json(429, {'error': 'Дорожный сервис занят. Попробуй через секунду.'}, 1)
-        req = Request(UPSTREAM + query + '?overview=simplified&geometries=geojson&steps=false&radiuses=' + radiuses + '&generate_hints=false',
-                      headers={'User-Agent': 'Povode/0.8.1 (https://povode.duckdns.org/)', 'Referer': ORIGIN + '/'})
         try:
             try:
-                upstream = urlopen(req, timeout=7)
-            except HTTPError as e:
-                if e.code != 400:
-                    e.close()
-                    raise
-                upstream = e
-            with upstream as response:
-                raw = response.read(MAX_RESPONSE + 1)
-            if len(raw) > MAX_RESPONSE:
-                return self.send_json(422, {'error': 'Дорожный маршрут слишком большой. Попробуй меньший участок.'})
-            reply = json.loads(raw)
-            if reply.get('code') in ('NoRoute', 'NoSegment'):
-                return self.send_json(422, {'error': 'Маршрут по дорогам не найден. Поставь точки ближе к дороге.'})
-            if reply.get('code') != 'Ok':
-                raise ValueError('routing failed')
-            result = normalize(reply, len(stops))
+                result = request_route(query, radiuses, 'full', len(stops))
+            except RouteTooLarge:
+                # A very large route can keep its exact distance with a smaller overview.
+                if not claim_request(wait=True):
+                    return self.send_json(429, {'error': 'Дорожный сервис занят. Попробуй через секунду.'}, 1)
+                result = request_route(query, radiuses, 'simplified', len(stops))
+        except RouteTooLarge:
+            return self.send_json(422, {'error': 'Дорожный маршрут слишком большой. Попробуй меньший участок.'})
         except (URLError, OSError, ValueError, KeyError, TypeError, AttributeError, IndexError, OverflowError):
             return self.send_json(503, {'error': 'Дорожный сервис временно недоступен. Попробуй чуть позже.'})
+        if result is None:
+            return self.send_json(422, {'error': 'Маршрут по дорогам не найден. Поставь точки ближе к дороге.'})
         self.send_json(200, result)
 
 
