@@ -777,13 +777,34 @@ function fitSharedScene(){
  const frame=map.getContainer().getBoundingClientRect();
  const panel=routePanel.getBoundingClientRect();
  const controls=map.getContainer().querySelector('.leaflet-top.leaflet-right')?.getBoundingClientRect();
- const right=Math.min(frame.width*.28,Math.max(28,controls?frame.right-controls.left+12:28));
- const bottom=Math.min(frame.height*.65,Math.max(28,frame.bottom-panel.top+14));
- // A fractional share zoom leaves less empty space without changing manual zoom steps.
+ const right=frame.width-Math.min(frame.width*.28,Math.max(28,controls?frame.right-controls.left+12:28));
+ const pad={left:28,top:44,right,bottom:frame.height-28};
+ const panelRight=panel.right-frame.left+22;
+ const panelTop=panel.top-frame.top-18;
+ const candidates=[
+  {...pad},
+  {...pad,bottom:Math.min(pad.bottom,panelTop)},
+  {...pad,left:Math.max(pad.left,panelRight)}
+ ];
+ // Try the space beside the panel as well as above it. A tall desktop
+ // panel does not take away the height of the whole map.
  const oldSnap=map.options.zoomSnap;
  try{
   map.options.zoomSnap=.25;
-  map.fitBounds(bounds,{paddingTopLeft:[26,30],paddingBottomRight:[right,bottom],maxZoom:16,animate:false});
+  let best:{area:typeof pad;zoom:number}|null=null;
+  for(const area of candidates){
+   const w=area.right-area.left,h=area.bottom-area.top;
+   if(w<64||h<64)continue;
+   const zoom=Math.min(16,map.getBoundsZoom(bounds,false,[frame.width-w,frame.height-h]));
+   const nw=map.project(bounds.getNorthWest(),zoom),se=map.project(bounds.getSouthEast(),zoom);
+   const cx=(area.left+area.right)/2,cy=(area.top+area.bottom)/2;
+   const spanX=se.x-nw.x,spanY=se.y-nw.y;
+   if(spanX>w+.5||spanY>h+.5)continue;
+   if(cx-spanX/2<panelRight&&cy+spanY/2>panelTop)continue;
+   if(!best||zoom>best.zoom)best={area,zoom};
+  }
+  const area=best?.area??{...pad,bottom:Math.max(frame.height*.35,panelTop)};
+  map.fitBounds(bounds,{paddingTopLeft:[area.left,area.top],paddingBottomRight:[frame.width-area.right,frame.height-area.bottom],maxZoom:16,animate:false});
  }finally{map.options.zoomSnap=oldSnap}
 }
 async function openShared(){

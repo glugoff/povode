@@ -1120,13 +1120,16 @@ try{
        const frame=map.getContainer().getBoundingClientRect(), panel=routePanel.getBoundingClientRect();
        const controls=map.getContainer().querySelector('.leaflet-top.leaflet-right').getBoundingClientRect();
        const right=frame.width-Math.min(frame.width*.28,Math.max(28,frame.right-controls.left+12));
-       const bottom=frame.height-Math.min(frame.height*.65,Math.max(28,frame.bottom-panel.top+14));
+       const above=panel.top-frame.top-18, beside=panel.right-frame.left+22;
        const xs=px.map(p=>p.x), ys=px.map(p=>p.y);
-       return {inside:px.every(p=>p.x>=23&&p.x<=right+3&&p.y>=27&&p.y<=bottom+3),
-        use:Math.max((Math.max(...xs)-Math.min(...xs))/(right-26),(Math.max(...ys)-Math.min(...ys))/(bottom-30))};
+       const left=Math.min(...xs),bottom=Math.max(...ys),spanX=Math.max(...xs)-left,spanY=bottom-Math.min(...ys);
+       const fitsAbove=bottom<=above+3, fitsBeside=left>=beside-3;
+       return {inside:px.every(p=>p.x>=25&&p.x<=right+3&&p.y>=41&&p.y<=frame.height-25)&&(fitsAbove||fitsBeside),
+        heightFraction:spanY/frame.height, use:Math.max(spanX/(right-(fitsBeside&&!fitsAbove?beside:28)),spanY/((fitsAbove?above:frame.height-28)-44))};
       })()`);
-      assert.ok(extent.inside,'shared map fits water, the full road line, track and marker');
-      assert.ok(extent.use>.82,'share opens at a tight zoom without clipping');
+      assert.ok(extent.inside,'shared map fits water, the full road line, track and marker without overlap');
+      assert.ok(extent.use>.81,'share opens at a tight zoom without clipping');
+      if(!mobile)assert.ok(extent.heightFraction>.64,'desktop uses the full height beside its panel, not just the gap above');
       await reopen();
       assert.equal(await run("!!roadPending"),true,'the shared road is still loading');
       await run("map.setView([56.5,50],12,{animate:false});true");
