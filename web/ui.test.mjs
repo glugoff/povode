@@ -31,7 +31,10 @@ const testServer=createServer(async(req,res)=>{
  if(pathname==='/api/road'&&req.method==='POST'){
   let body='';for await(const chunk of req)body+=chunk;
   const data=JSON.parse(body), points=(data.points??[data.a,data.b]).map(p=>[p.lat,p.lng]);
-  res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({route:points,distanceM:3200,points}));return;
+  const fitFixture=data.a?.lat===55.95;
+  if(fitFixture)await wait(850);
+  const route=fitFixture?[points[0],[55.99,49.29],points[1]]:points;
+  res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({route,distanceM:3200,points}));return;
  }
  if(pathname==='/api/shared'&&req.method==='POST'){
   let body='';for await(const chunk of req)body+=chunk;
@@ -1098,6 +1101,38 @@ try{
      assert.equal(await run("tracks[0].layer.getLayers().filter(l=>Number.isInteger(l.options?.trackVertex)).length"),0,'dense imports do not render all edit handles');
      await run("tracks[0].layer.getLayers().find(l=>l.options?.className==='track-hit').fire('click',{latlng:L.latLng(55.8,49.1639)});true");
      assert.deepEqual(await run("[tracks[0].parts[0].length,tracks[0].layer.getLayers().filter(l=>Number.isInteger(l.options?.trackVertex)).length]"),[601,7],'a long track exposes only nearby draggable points after insertion');
+     if(!process.env.UI_URL){
+      const fitId='fitMap-123456789';
+      versions.set(fitId,{a:[55.8,49.12],b:[55.79,49.16],route:[[55.8,49.12],[55.79,49.16]],distanceM:2000,locks:[],options:{
+       roads:'1',roadVia:'55.95,49.15;55.92,49.14',marks:'1',markers:JSON.stringify([[55.74,49.32,'Причал']]),
+       tracks:JSON.stringify([['Трек',1,[[[55.78,49.03],[55.81,49.04]]]]])
+      }});
+      const reopen=async()=>{
+       await rpc('Page.navigate',{url:'about:blank'});
+       await until("location.href==='about:blank'");
+       await rpc('Page.navigate',{url:pageURL+'#r='+fitId});
+       await until("typeof snapshot!=='undefined' && !!snapshot && tracks.length===1 && mapMarks.length===1");
+      };
+      await reopen();
+      await until("!!roadLine && !roadPending");
+      const extent=await run(`(()=>{
+       const px=[[55.8,49.12],[55.79,49.16],[55.95,49.15],[55.92,49.14],[55.99,49.29],[55.74,49.32],[55.78,49.03],[55.81,49.04]].map(p=>map.latLngToContainerPoint(p));
+       const frame=map.getContainer().getBoundingClientRect(), panel=routePanel.getBoundingClientRect();
+       const controls=map.getContainer().querySelector('.leaflet-top.leaflet-right').getBoundingClientRect();
+       const right=frame.width-Math.min(frame.width*.28,Math.max(28,frame.right-controls.left+12));
+       const bottom=frame.height-Math.min(frame.height*.65,Math.max(28,frame.bottom-panel.top+14));
+       const xs=px.map(p=>p.x), ys=px.map(p=>p.y);
+       return {inside:px.every(p=>p.x>=23&&p.x<=right+3&&p.y>=27&&p.y<=bottom+3),
+        use:Math.max((Math.max(...xs)-Math.min(...xs))/(right-26),(Math.max(...ys)-Math.min(...ys))/(bottom-30))};
+      })()`);
+      assert.ok(extent.inside,'shared map fits water, the full road line, track and marker');
+      assert.ok(extent.use>.82,'share opens at a tight zoom without clipping');
+      await reopen();
+      assert.equal(await run("!!roadPending"),true,'the shared road is still loading');
+      await run("map.setView([56.5,50],12,{animate:false});true");
+      await until("!!roadLine && !roadPending");
+      assert.equal(await run("map.getCenter().equals(L.latLng(56.5,50)) && map.getZoom()===12"),true,'late road response does not jump after the viewer moves the map');
+     }
     }
    }
    console.log(width+'x'+height+': info, close/focus, zoom, favicon, route, trip estimates and reset OK');

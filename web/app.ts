@@ -764,6 +764,28 @@ async function copyShare(trigger:HTMLElement){
 }
 byId('share').onclick=()=>void copyShare(byId('share'));
 
+function fitSharedScene(){
+ const bounds=L.latLngBounds([]);
+ for(const layer of [line,roadLine,...tracks.map(t=>t.layer)]){
+  const area=layer?.getBounds();
+  if(area?.isValid())bounds.extend(area);
+ }
+ for(const p of [...Object.values(points),...Object.values(roadPoints),...mapMarks]){
+  if(p)bounds.extend([p.lat,p.lng]);
+ }
+ if(!bounds.isValid())return;
+ const frame=map.getContainer().getBoundingClientRect();
+ const panel=routePanel.getBoundingClientRect();
+ const controls=map.getContainer().querySelector('.leaflet-top.leaflet-right')?.getBoundingClientRect();
+ const right=Math.min(frame.width*.28,Math.max(28,controls?frame.right-controls.left+12:28));
+ const bottom=Math.min(frame.height*.65,Math.max(28,frame.bottom-panel.top+14));
+ // A fractional share zoom leaves less empty space without changing manual zoom steps.
+ const oldSnap=map.options.zoomSnap;
+ try{
+  map.options.zoomSnap=.25;
+  map.fitBounds(bounds,{paddingTopLeft:[26,30],paddingBottomRight:[right,bottom],maxZoom:16,animate:false});
+ }finally{map.options.zoomSnap=oldSnap}
+}
 async function openShared(){
  const params=new URLSearchParams(location.hash.slice(1));
  if(!params.has('r')){
@@ -782,31 +804,39 @@ async function openShared(){
   options.delete('r');options.sort();
   const url=new URL('/#r='+id,location.origin).href;
   const short=shared.options!==undefined||!options.toString();
-  if(!shared.route){
-   if(!options.has('roadVia')&&!options.has('tracks')&&!options.has('markers'))throw new Error('В ссылке нет маршрутов, треков или меток.');
-   statusEl.textContent='';
-   restoreMapOptions(options);
-   if(!options.has('roadVia')){
-    if(options.has('tracks')){focusMapMode('tracks');fitTracks()}
-    else if(mapMarks.length)map.fitBounds(L.latLngBounds(mapMarks.map(m=>[m.lat,m.lng])),{padding:[35,55],maxZoom:15,animate:false});
-   }
-   if(short)savedLink={options:options.toString(),url};
-   return;
+  const s=shared.route?shared as Snapshot:null;
+  if(s){
+   const via=readCoordinateList(options.get('via'));
+   s.via=via.length<=routeKeys.length-2?via:[];
+   const stops=[s.a,...s.via,s.b];
+   for(let i=2;i<stops.length;i++)appendPoint();
+   stops.forEach(([lat,lng],i)=>point(keys[i],{lat,lng}));
+  }else if(!options.has('roadVia')&&!options.has('tracks')&&!options.has('markers')&&!options.has('line')){
+   throw new Error('В ссылке нет маршрутов, треков или меток.');
   }
-  const s=shared as Snapshot;
-  const via=readCoordinateList(options.get('via'));
-  s.via=via.length<=routeKeys.length-2?via:[];
-  const stops=[s.a,...s.via,s.b];
-  for(let i=2;i<stops.length;i++)appendPoint();
-  stops.forEach(([lat,lng],i)=>point(keys[i],{lat,lng}));
-  restoreMapOptions(options);
-  drawSnapshot(s);if(short)savedLink={options:options.toString(),url};
-  if(s.locks.length)warn('Через шлюз: '+s.locks.join(', ')+'. Доступность не проверяется.');
-  fitRoute();
+  statusEl.textContent='';
+  const openingHash=location.hash;
+  const openingView={center:map.getCenter(),zoom:map.getZoom()};
+  let viewChanged=false;
+  const stopRefit=()=>{viewChanged=true};
+  restoreMapOptions(options,()=>{
+   map.off('movestart zoomstart',stopRefit);
+   if(!viewChanged&&location.hash===openingHash&&map.getZoom()===openingView.zoom&&map.getCenter().equals(openingView.center))fitSharedScene();
+  });
+  if(s){
+   drawSnapshot(s);
+   if(s.locks.length)warn('Через шлюз: '+s.locks.join(', ')+'. Доступность не проверяется.');
+  }else if(!options.has('roadVia')&&options.has('tracks')){
+   focusMapMode('tracks');
+  }
+  if(short)savedLink={options:options.toString(),url};
+  fitSharedScene();
+  openingView.center=map.getCenter();openingView.zoom=map.getZoom();
+  if(roadPending)map.once('movestart zoomstart',stopRefit);
  }catch(e){if(pending===current&&!current.signal.aborted)statusEl.textContent=e instanceof Error?e.message:'Не удалось открыть маршрут.'}
  finally{if(pending===current)pending=null}
 }
-function restoreMapOptions(params:URLSearchParams){
+function restoreMapOptions(params:URLSearchParams,fitRoad:RoadFit=true){
  restoreTripParams(params);
  if(params.get('roads')==='1'){
   setRoadEnabled(true);
@@ -814,7 +844,7 @@ function restoreMapOptions(params:URLSearchParams){
   if(stops.length>=2&&stops.length<=routeKeys.length){
    // Create all letter controls before placing the points, then route once.
    for(let i=2;i<stops.length;i++)addRoadPoint();
-   stops.forEach(([lat,lng],i)=>placeRoad(roadKeys[i],{lat,lng}));
+   stops.forEach(([lat,lng],i)=>placeRoad(roadKeys[i],{lat,lng},fitRoad));
    if(mapMode!=='road'){roadActive=null;placingRoutePoint=false;paintPointSelection()}
   }else{
    pickRoad(null);placingRoutePoint=false;

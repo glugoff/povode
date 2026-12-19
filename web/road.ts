@@ -1,4 +1,5 @@
 type RoadKey=Key;
+type RoadFit=boolean|(()=>void);
 let roadKeys:RoadKey[]=['a','b'];
 let roadEnabled=false;
 let roadActive:RoadKey|null=null;
@@ -87,11 +88,11 @@ function markRoad(k:RoadKey,p:P){
  byId('road-clear').hidden=false;
  paintPointSelection();
 }
-function placeRoad(k:RoadKey,p:P){
+function placeRoad(k:RoadKey,p:P,fit:RoadFit=true){
  if(!roadEnabled)return;
  const extending=roadMeters!==null&&roadKeys.indexOf(k)>=roadCompleteCount&&roadKeys.some(key=>key!==k&&!roadPoints[key]);
  if(!extending)invalidateRoad();
- markRoad(k,p);advanceRoad(k,true);
+ markRoad(k,p);advanceRoad(k,fit);
 }
 function removeRoadStop(){
  if(roadKeys.length<=2)return;
@@ -111,13 +112,13 @@ function insertRoadStop(p:P,path:Coord[]){
  stops.forEach((v,i)=>markRoad(roadKeys[i],v));
  advanceRoad(roadKeys[loc.index],false);
 }
-function advanceRoad(k:RoadKey,fit:boolean){
+function advanceRoad(k:RoadKey,fit:RoadFit){
  const missing=roadKeys.find(key=>!roadPoints[key]);
  if(missing){pickRoad(missing);return}
  pickRoad(k);placingRoutePoint=false;paintPointSelection();
  void calculateRoad(fit);
 }
-async function calculateRoad(fit:boolean){
+async function calculateRoad(fit:RoadFit){
  const requestKeys=roadKeys.slice();
  const points=requestKeys.map(key=>roadPoints[key]);if(points.some(p=>!p))return;
  const current=new AbortController();roadPending=current;
@@ -145,14 +146,19 @@ async function calculateRoad(fit:boolean){
    });
   }
   roadCompleteCount=requestKeys.length;roadMeters=v.distanceM;distance.textContent=tripDistance(roadMeters);distance.hidden=false;status.textContent='';updateTrip();finishRoutePanel();
-  if(fit){
+  if(fit===true){
    const bounds=roadLine.getBounds();
    if(line)bounds.extend(line.getBounds());
    tracks.forEach(t=>{if(t.layer.getBounds().isValid())bounds.extend(t.layer.getBounds())});
    map.fitBounds(bounds,{paddingTopLeft:[24,35],paddingBottomRight:[62,document.querySelector('.panel')!.clientHeight+60],maxZoom:16,animate:false});
   }
  }catch(e){if(roadPending===current&&!current.signal.aborted)status.textContent=e instanceof SyntaxError?'Дорожный сервис временно недоступен.':e instanceof Error?e.message:'Дорожный сервис временно недоступен.'}
- finally{if(roadPending===current)roadPending=null}
+ finally{
+  if(roadPending===current){
+   roadPending=null;
+   if(typeof fit==='function')fit();
+  }
+ }
 }
 function selectRoadPoint(k:RoadKey){
  if(!deselectIfPressed(byId('road-'+k))){focusMapMode('road');pickRoad(k)}
