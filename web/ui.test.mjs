@@ -83,7 +83,7 @@ try{
   };
   const tap=async(sel,mobile)=>{
    if(mobile&&await run('(()=>{const el=document.querySelector('+JSON.stringify(sel)+');return !!el?.closest(\'#route-details\') && routePanel.dataset.collapsed===\'true\'})()'))await tap('#route-details-toggle',mobile);
-   const [x,y]=await run("(()=>{const e=document.querySelector("+JSON.stringify(sel)+");if(e.closest('#trip-dialog,#route-details,#object-dialog,#about-dialog,#guide-dialog,#map-reset-dialog'))e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()");
+   const [x,y]=await run("(()=>{const e=document.querySelector("+JSON.stringify(sel)+");if(e.closest('#trip-dialog,#route-details,#object-dialog,#about-dialog,#map-reset-dialog'))e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()");
    if(mobile){
     await rpc('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
     await rpc('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
@@ -150,13 +150,7 @@ try{
    assert.match(await run('document.title'),/Измерить расстояние по реке/);
    assert.deepEqual(await run("[byId('support-link').href, byId('support-link').target, byId('support-link').rel]"),['https://pay.cloudtips.ru/p/212c9c0a','_blank','noopener noreferrer']);
    assert.equal(await run("(()=>{const b=byId('support-link'), card=b.closest('.about-support'), p=card.querySelector('p'), r=b.getBoundingClientRect();return Math.abs(r.left-p.getBoundingClientRect().left)<1 && r.height>=44 && p.querySelectorAll('br').length===1 && p.innerText.split(String.fromCharCode(10)).length===2})()"),true,'support button lines up with its two-line description');
-   const initialURL=await run('location.href');
-   await tap('#open-guide',mobile);
-   await until("byId('guide-dialog').open && byId('guide-content').children.length===3");
-   assert.match(await run("byId('guide-content').innerText"),/503 км/);
-   assert.equal(await run('location.href'),initialURL,'guide stays over the map without opening a new tab');
-   await tap('#guide-dialog .about-close',mobile);
-   await until("!byId('guide-dialog').open && aboutDialog.open && document.activeElement.id==='open-guide'");
+   assert.equal(await run("!aboutDialog.querySelector('a[href=\\\"/splav.html\\\"]') && !document.getElementById('guide-dialog')"),true,'standalone guide is not shown in the info dialog');
    const help=await run("document.querySelector('#about-dialog').innerText");
    assert.deepEqual(await run("[...aboutDialog.querySelectorAll('.about-overview h2')].map(e=>e.textContent)"),['По воде в два клика','Что ещё можно сделать','Как отправить карту']);
    assert.match(help,/от истока одной малой реки до истока другой через водохранилище/u);

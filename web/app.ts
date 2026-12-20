@@ -22,46 +22,6 @@ const aboutDialog=byId('about-dialog') as HTMLDialogElement;
 const aboutButton=byId('about');
 aboutButton.onclick=()=>aboutDialog.showModal();
 aboutDialog.addEventListener('close',()=>aboutButton.focus({preventScroll:true}));
-const guideLink=byId('open-guide') as HTMLAnchorElement;
-const guideDialog=byId('guide-dialog') as HTMLDialogElement;
-const guideContent=byId('guide-content'), guideStatus=byId('guide-status'), guideFallback=byId('guide-fallback');
-guideLink.onclick=async event=>{
- if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
- event.preventDefault();
- guideDialog.showModal();
- guideDialog.scrollTop=0;
- if(guideContent.childElementCount||guideContent.getAttribute('aria-busy')==='true')return;
- guideContent.setAttribute('aria-busy','true');
- guideFallback.hidden=true;
- guideStatus.hidden=false;guideStatus.textContent='Загружаю инструкцию…';
- try{
-  const response=await fetch(guideLink.href,{mode:'same-origin',redirect:'error'});
-  if(!response.ok)throw Error('guide');
-  const page=new DOMParser().parseFromString(await response.text(),'text/html');
-  const sections=page.querySelectorAll('main > section');
-  if(!sections.length)throw Error('guide');
-  // Copy only the text and simple formatting from the published guide page.
-  const allowed=new Set(['SECTION','H2','P','OL','LI','STRONG']);
-  function copyGuide(from:Node,to:Node){
-   for(const node of from.childNodes){
-    if(node.nodeType===Node.TEXT_NODE)to.appendChild(document.createTextNode(node.textContent??''));
-    else if(node instanceof Element&&allowed.has(node.tagName)){
-     const child=document.createElement(node.tagName.toLowerCase());
-     copyGuide(node,child);to.appendChild(child);
-    }
-   }
-  }
-  for(const section of sections){
-   const content=document.createElement('section');
-   copyGuide(section,content);guideContent.append(content);
-  }
-  guideStatus.hidden=true;
- }catch{
-  guideStatus.textContent='Не удалось загрузить инструкцию в окне.';
-  guideFallback.hidden=false;
- }finally{guideContent.setAttribute('aria-busy','false')}
-};
-guideDialog.addEventListener('close',()=>{if(aboutDialog.open)guideLink.focus({preventScroll:true})});
 mapButton('about');
 mapButton('trip-settings');
 L.control.zoom({position:'topright',zoomInTitle:'Приблизить',zoomOutTitle:'Отдалить'}).addTo(map);
