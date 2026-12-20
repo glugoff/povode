@@ -27,10 +27,10 @@
 #about-dialog p{margin:5px 0 12px}
 #about-dialog footer{border-top:1px solid #e4eeec;padding-top:12px;font-size:13px}
 #about-dialog a{color:#075d66}
-:is(.about-help,.about-feedback):not([open])>:not(summary){display:none}
-:is(.about-help,.about-feedback) summary{width:fit-content;color:#075d66;cursor:pointer;min-height:36px;padding:7px 0}
+.about-help:not([open])>:not(summary){display:none}
+.about-help summary{width:fit-content;color:#075d66;cursor:pointer;min-height:36px;padding:7px 0}
 #about-dialog .about-help p{margin:0 0 8px;font-size:13px;color:#425b60}
-#about-dialog .about-contact{margin:6px 0 8px;font-size:13px}
+#about-dialog .about-contact{display:flex;flex-wrap:wrap;column-gap:12px;row-gap:2px;margin-top:4px}
 .about-support{padding:7px 9px;margin:10px 0;border-radius:9px;background:#edf5f2}
 #about-dialog #support-link{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:8px;background:#075d66;color:#fff;text-decoration:none;font-weight:650}
 #about-dialog #support-link:hover{background:#064952}

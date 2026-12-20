@@ -166,14 +166,10 @@ try{
    const fullHelp=await run("aboutDialog.querySelector('.about-help').innerText");
    for(const term of ['Как пользоваться','Волги и Камы','500 м','Топливо и время в пути','GeoJSON','Как поделиться','не лоция'])assert.ok(fullHelp.includes(term),term);
    await tap('.about-help summary',mobile);
-   assert.equal(await run("!byId('about-feedback').open && !byId('about-feedback').querySelector('.about-contact').getClientRects().length"),true,'contacts stay collapsed until requested');
-   await tap('#about-feedback summary',mobile);
-   assert.deepEqual(await run("[...byId('about-feedback').querySelectorAll('a')].map(a=>[a.getAttribute('href'),!!a.getClientRects().length])"),[['mailto:glugoff@gmail.com',true],['https://t.me/glugoff',true]],'email and Telegram are visible');
-   assert.equal(await run("!byId('about-feedback').querySelector('form,input,textarea')"),true,'contact section has no form');
-   await tap('#about-feedback summary',mobile);
-   assert.equal(await run("!byId('about-feedback').open && !byId('about-feedback').querySelector('.about-contact').getClientRects().length"),true,'contacts collapse again');
+   assert.deepEqual(await run("[...aboutDialog.querySelectorAll('footer .about-contact a')].map(a=>[a.textContent,a.getAttribute('href'),!!a.getClientRects().length])"),[['glugoff@gmail.com','mailto:glugoff@gmail.com',true],['@glugoff','https://t.me/glugoff',true]],'email and Telegram are visible in the author footer');
+   assert.equal(await run("!aboutDialog.querySelector('#about-feedback') && aboutDialog.lastElementChild.tagName==='FOOTER'"),true,'footer contacts replace the collapsible section');
    assert.equal(await run("(()=>{const b=aboutDialog.querySelector('.about-close').getBoundingClientRect(),s=aboutDialog.querySelector('.about-close svg').getBoundingClientRect();return Math.abs(b.x+b.width/2-s.x-s.width/2)<.5&&Math.abs(b.y+b.height/2-s.y-s.height/2)<.5})()"),true,'info close icon is centered');
-   for(const term of ['Подробная справка','Волги и Камы','не для навигации','Обратная связь','Поддержать проект',version,'Что изменилось'])assert.ok(help.includes(term),term);
+   for(const term of ['Подробная справка','Волги и Камы','не для навигации','Поддержать проект',version,'Что изменилось'])assert.ok(help.includes(term),term);
    assert.equal(await run("(()=>{const r=document.querySelector('dialog').getBoundingClientRect();return r.x>=0&&r.y>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()"),true);
    if(mobile) await tap('#about-dialog .about-close',mobile);
    else for(const type of ['keyDown','keyUp'])await rpc('Input.dispatchKeyEvent',{type,key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
