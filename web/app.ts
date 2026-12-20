@@ -72,7 +72,7 @@ let mapMode:MapMode|null=null;
 let placingRoutePoint=false;
 function focusMapMode(mode:MapMode|null){
  if(mapMode===mode)return;
- closeTrackPointAction();
+ closeTrackPointAction();closeWaterPointAction();
  const previous=mapMode;
  if(previous==='tracks')finishTrack();
  mapMode=mode;active=null;roadActive=null;placingRoutePoint=false;
@@ -144,6 +144,7 @@ function nextMissing(){
 }
 let pins:Partial<Record<Key,any>>={};let dragState:Partial<Record<Key,'ready'|'dry'|'checking'>>={};let active:Key|null=null;
 let line:any;let pending:AbortController|null=null;
+let selectedWaterPoint:{marker:any;popup:any}|null=null;
 function paintPointSelection(){
  for(const [id,mode] of [['quick-water','water'],['quick-road','road'],['quick-marks','marks'],['quick-tracks','tracks']])byId(id).setAttribute('aria-pressed',String(mode===mapMode));
  byId('water-panel').hidden=mapMode!=='water'&&!points.a&&keys.length===2;
@@ -164,7 +165,7 @@ function paintPointSelection(){
   }
  }
 }
-function pick(k:Key){active=k;paintPointSelection()}
+function pick(k:Key|null){active=k;paintPointSelection()}
 function deselectIfPressed(button:HTMLElement){
  if(button.getAttribute('aria-pressed')!=='true')return false;
  active=null;placingRoutePoint=false;
@@ -176,7 +177,7 @@ function deselectIfPressed(button:HTMLElement){
  return true;
 }
 function invalidateWater(){
- pending?.abort();pending=null;resetSnapshot();removeLine();result.hidden=true;warn('');
+ closeWaterPointAction();pending?.abort();pending=null;resetSnapshot();removeLine();result.hidden=true;warn('');
 }
 function removeWaterStop(){
  if(keys.length<=2)return;
@@ -190,6 +191,63 @@ function removeWaterStop(){
  if(nextMissing()){placingRoutePoint=true;paintPointSelection();return}
  void route(false,true);
 }
+function closeWaterPointAction(){
+ const selection=selectedWaterPoint;
+ if(selection)map.closePopup(selection.popup);
+}
+function removePlacedWaterPoint(key:Key,marker:any,keyboard:boolean){
+ if(pins[key]!==marker)return;
+ const kept=keys.flatMap(k=>k!==key&&points[k]?[{position:points[k]!,dry:dragState[k]==='dry'}]:[]);
+ invalidateWater();
+ for(const k of keys)if(pins[k])map.removeLayer(pins[k]);
+ pins={};points={a:null,b:null};dragState={};keys=['a','b'];extraButtons.replaceChildren();
+ addButton.disabled=false;active=null;placingRoutePoint=false;
+ for(let i=2;i<kept.length;i++)appendPoint();
+ kept.forEach(({position,dry},i)=>{
+  point(keys[i],position);
+  if(dry)dragState[keys[i]]='dry';
+ });
+ refreshPointRoles();
+ clearButton.hidden=true;
+ statusEl.textContent='';
+ if(kept.length>=2){
+  paintPointSelection();
+  void route(false,true);
+ }else if(mapMode==='water'){
+  placingRoutePoint=true;nextMissing();
+ }else paintPointSelection();
+ if(keyboard){
+  const next=kept.length?pins[keys[Math.min(routeKeys.indexOf(key),kept.length-1)]]?.getElement():null;
+  (next??byId(mapMode==='water'?'pick-a':'quick-water')).focus({preventScroll:true});
+ }
+}
+function showWaterPointAction(key:Key,marker:any,keyboard:boolean){
+ const same=selectedWaterPoint?.marker===marker;
+ closeWaterPointAction();closeTrackPointAction();
+ if(same||pins[key]!==marker)return;
+ const button=document.createElement('button');
+ button.type='button';button.className='track-point-delete water-point-delete';button.textContent='Удалить точку';
+ button.setAttribute('aria-label','Удалить точку '+key.toUpperCase());
+ const popup=L.popup({className:'track-point-popup water-point-popup',closeButton:false,closeOnClick:false,autoPan:true,autoPanPadding:[16,16],offset:[0,-15]})
+  .setLatLng(marker.getLatLng()).setContent(button);
+ selectedWaterPoint={marker,popup};
+ popup.on('remove',()=>{if(selectedWaterPoint?.popup===popup)selectedWaterPoint=null});
+ button.onclick=e=>removePlacedWaterPoint(key,marker,e.detail===0);
+ button.onkeydown=e=>{
+  if(e.key==='Escape'){
+   e.preventDefault();e.stopPropagation();closeWaterPointAction();
+   marker.getElement()?.focus({preventScroll:true});
+  }
+ };
+ popup.openOn(map);
+ if(keyboard)button.focus({preventScroll:true});
+}
+map.on('dragstart',closeWaterPointAction);
+map.getContainer().addEventListener('click',(event:MouseEvent)=>{
+ if(!selectedWaterPoint||!(event.target instanceof Node))return;
+ const {marker,popup}=selectedWaterPoint;
+ if(!popup.getElement()?.contains(event.target)&&!marker.getElement()?.contains(event.target))closeWaterPointAction();
+},true);
 type Projected={x:number,y:number};
 function nearestOnRoute(path:Projected[],target:Projected,after=0){
  let best=Infinity,position=after,point=path[Math.floor(after)];
@@ -239,13 +297,15 @@ function warn(s:string){notice.hidden=!s;notice.textContent=s}
 function showBusy(){statusEl.textContent='Расчёт занят. Повторяю автоматически…'}
 function removeLine(){if(line){map.removeLayer(line);line=null}}
 function point(k:Key,p:P){
+ if(selectedWaterPoint?.marker===pins[k])closeWaterPointAction();
  if(pins[k])map.removeLayer(pins[k]);
  points[k]=p;delete dragState[k];
  const name=k.toUpperCase();
- pins[k]=L.marker([p.lat,p.lng],{title:'Перетащи точку '+name,alt:'Точка '+name,draggable:true,autoPan:true,icon:L.divIcon({className:'div-point',html:'<span class="map-point" data-role="'+pointRole(k)+'">'+name+'</span>',iconSize:[32,32],iconAnchor:[16,16]})}).addTo(map)
+ pins[k]=L.marker([p.lat,p.lng],{title:'Перетащи точку '+name,bubblingMouseEvents:false,alt:'Точка '+name,draggable:true,autoPan:true,icon:L.divIcon({className:'div-point',html:'<span class="map-point" data-role="'+pointRole(k)+'">'+name+'</span>',iconSize:[32,32],iconAnchor:[16,16]})}).addTo(map)
  paintPointSelection();
+ pins[k].on('click',(e:any)=>showWaterPointAction(k,e.target,e.originalEvent instanceof KeyboardEvent));
  pins[k].on('dragstart',()=>{
-  focusMapMode('water');cancelMarkPlacement();pickRoad(null);placingRoutePoint=true;pick(k);
+  closeWaterPointAction();focusMapMode('water');cancelMarkPlacement();pickRoad(null);placingRoutePoint=true;pick(k);
   setRouteDetails(true);
   dragState[k]='checking';
   pending?.abort();pending=null;resetSnapshot();removeLine();result.hidden=true;warn('');
@@ -290,7 +350,7 @@ function discardWaterDraft(){
  }else if((keys.length>2||keys.some(k=>points[k]))&&(missing>=0||!pending))clear(false);
 }
 function clear(clearLink=true){
- pending?.abort();pending=null;resetSnapshot(clearLink);removeLine();result.hidden=true;warn('');
+ closeWaterPointAction();pending?.abort();pending=null;resetSnapshot(clearLink);removeLine();result.hidden=true;warn('');
  for(const k of keys)if(pins[k])map.removeLayer(pins[k]);
  pins={};points={a:null,b:null};keys=['a','b'];extraButtons.replaceChildren();
  addButton.disabled=false;clearButton.hidden=true;refreshPointRoles();

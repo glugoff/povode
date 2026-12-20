@@ -287,8 +287,8 @@ function bindTracks(){
  map.doubleClickZoom.disable();
  map.on('dblclick',(event:any)=>{
   const target=event.originalEvent?.target;
-  if(trackDrawingArmed||selectedTrackPoint||
-   (target instanceof Element&&target.closest('.track-node,.track-hit,.track-point-popup')))return;
+  if(trackDrawingArmed||selectedTrackPoint||selectedWaterPoint||
+   (target instanceof Element&&target.closest('.track-node,.track-hit,.track-point-popup,.map-point:not(.road-point)')))return;
   const zoom=map.getZoom()+map.options.zoomDelta*(event.originalEvent?.shiftKey?-1:1);
   map.setZoomAround(event.containerPoint,zoom);
  });

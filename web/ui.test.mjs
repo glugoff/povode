@@ -749,6 +749,30 @@ try{
    }
 
    if(!process.env.UI_URL){
+    await run("focusMapMode('water');point('a',{lat:55.77,lng:49.02});point('b',{lat:55.79,lng:49.08});appendPoint();point('c',{lat:55.85,lng:49.12});pick(null);window.deleteFetch=window.fetch;window.deleteLegs=[];window.fetch=(url,options)=>{const u=new URL(url,location.href);if(u.pathname!=='/api/route')return deleteFetch(url,options);const q=u.searchParams;const coords=['alat','alon','blat','blon'].map(k=>Number(q.get(k)));deleteLegs.push(coords);return Promise.resolve(new Response(JSON.stringify({Route:[coords.slice(0,2),coords.slice(2)],DistanceM:1250})))};route(false,true)");
+    const deleteWaterPoint=async k=>{
+     await run("map.setView(points."+k+",13,{animate:false});map.panBy([0,72],{animate:false});true");
+     await tap('.div-point[title="Перетащи точку '+k.toUpperCase()+'"]',mobile);
+     await until("!!document.querySelector('.water-point-delete')");
+     await until("(()=>{const e=document.querySelector('.water-point-delete');if(!e)return false;const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))})()");
+     await tap('.water-point-delete',mobile);
+     await until('!selectedWaterPoint');
+    };
+    assert.equal(await run("pins.b.dragging.enabled()"),true,'water markers still support dragging');
+    await deleteWaterPoint('b');
+    await until("snapshot?.distanceM===1250");
+    assert.deepEqual(await run("keys.map(k=>[k,points[k].lat,points[k].lng])"),[['a',55.77,49.02],['b',55.85,49.12]],'deleting the middle point reconnects the original endpoints');
+    assert.deepEqual(await run("deleteLegs.at(-1)"),[55.77,49.02,55.85,49.12]);
+    assert.equal(await run("pins.b.getElement().querySelector('.map-point').dataset.role"),'finish');
+    await deleteWaterPoint('a');
+    assert.equal(await run("points.a.lat===55.85 && points.a.lng===49.12 && !points.b && !line && !snapshot && result.hidden && active==='b'"),true,'deleting the start keeps the other stop and allows adding B');
+    assert.equal(await run("deleteLegs.length"),3,'a lone point never sends a route request');
+    await deleteWaterPoint('a');
+    assert.equal(await run("!pins.a && !points.a && byId('pick-b').hidden && active==='a'"),true,'deleting the last pin returns to an empty water draft');
+    await run("window.fetch=window.deleteFetch;focusMapMode(null);true");
+   }
+
+   if(!process.env.UI_URL){
     await run("point('a',{lat:0,lng:0});point('b',{lat:0,lng:1});window.nativeFetch=window.fetch;window.fetch=()=>new Promise(resolve=>window.failRoute=()=>resolve(new Response(JSON.stringify({error:'Нет водного пути'}),{status:422})));window.badRoute=route();true");
     assert.equal(await run("getComputedStyle(document.querySelector('#clear')).display"),'none','reset hidden while route is running');
     await run("window.failRoute();window.badRoute");
