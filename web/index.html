@@ -138,7 +138,22 @@
       <h1 id="about-title">По воде</h1>
       <form method="dialog"><button type="submit" class="about-close" aria-label="Закрыть" autofocus><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
     </div>
-    <p class="about-intro">Считай расстояния по воде и дорогам, рисуй треки и делись картой. Водные маршруты подготовлены для бассейнов Волги и Камы. Оценка по OpenStreetMap, не для навигации.</p>
+    <div class="about-overview">
+      <section class="about-water" aria-labelledby="about-water-title">
+        <h2 id="about-water-title">По воде в два клика</h2>
+        <p>Главная возможность сервиса — в два клика измерить расстояние по воде. Например, от истока одной малой реки до истока другой через водохранилище.</p>
+        <p>Расчёт работает для притоков Волги и Камы, в том числе через водохранилища. Плотины и шлюзы при расчёте не учитываются.</p>
+        <p class="about-note">Это быстрая прикидка расстояния, а не лоция: не для навигации.</p>
+      </section>
+      <section aria-labelledby="about-plan-title">
+        <h2 id="about-plan-title">Что ещё можно сделать</h2>
+        <p>Построить маршрут по дорогам, поставить метки, нарисовать свои треки или загрузить их с навигатора. В настройках можно рассчитать расход и стоимость топлива и время в пути.</p>
+      </section>
+      <section aria-labelledby="about-share-title">
+        <h2 id="about-share-title">Как отправить карту</h2>
+        <p>Когда карта готова, нажми «Поделиться». Получится короткая ссылка со всеми нанесёнными объектами, которую можно отправить другим участникам.</p>
+      </section>
+    </div>
     <p class="about-intro"><a id="open-guide" href="/splav.html">Как спланировать сплав</a></p>
     <details class="about-help"><summary>Подробная справка</summary>
       <h2>Как пользоваться</h2>
@@ -163,8 +178,9 @@
       <p>Добровольный перевод через CloudTips.<br>Карта остаётся бесплатной.</p>
     </section>
     <footer>
-      <div>Автор: Авдеев Михаил · v<strong>__VERSION__</strong> · <a href="https://github.com/glugoff/water-distance/blob/main/CHANGELOG.md">Что изменилось</a></div>
+      <div class="about-author"><span>Автор</span><strong>Авдеев Михаил</strong></div>
       <div class="about-contact"><a href="mailto:glugoff@gmail.com">glugoff@gmail.com</a><a href="https://t.me/glugoff" target="_blank" rel="noopener noreferrer">@glugoff</a></div>
+      <div class="about-version"><span>v<strong>__VERSION__</strong></span><a href="https://github.com/glugoff/water-distance/blob/main/CHANGELOG.md">Что изменилось</a></div>
     </footer>
   </dialog>
   <dialog id="guide-dialog" aria-labelledby="guide-title">

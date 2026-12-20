@@ -158,7 +158,11 @@ try{
    await tap('#guide-dialog .about-close',mobile);
    await until("!byId('guide-dialog').open && aboutDialog.open && document.activeElement.id==='open-guide'");
    const help=await run("document.querySelector('#about-dialog').innerText");
-   assert.match(help,/Автор: Авдеев Михаил/u);
+   assert.deepEqual(await run("[...aboutDialog.querySelectorAll('.about-overview h2')].map(e=>e.textContent)"),['По воде в два клика','Что ещё можно сделать','Как отправить карту']);
+   assert.match(help,/от истока одной малой реки до истока другой через водохранилище/u);
+   assert.match(help,/Плотины и шлюзы при расчёте не учитываются/u);
+   assert.match(help,/короткая ссылка со всеми нанесёнными объектами/u);
+   assert.equal(await run("(()=>{const d=aboutDialog,a=d.querySelector('.about-author');return a.innerText.includes('Авдеев Михаил')&&a.compareDocumentPosition(d.querySelector('.about-contact'))===4&&d.scrollWidth<=d.clientWidth})()"),true,'author and contacts stay ordered without horizontal overflow');
    assert.equal(await run("document.querySelector('#about-dialog a[href^=mailto]').getAttribute('href')"),'mailto:glugoff@gmail.com');
    assert.equal(await run("!aboutDialog.querySelector('.about-help').open && !aboutDialog.querySelector('.about-help p').getClientRects().length"),true,'full help is collapsed by default');
    for(const term of ['500 м','GeoJSON','Как поделиться'])assert.ok(!help.includes(term),'hidden help must not crowd the info screen: '+term);
