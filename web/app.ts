@@ -22,11 +22,13 @@ const aboutDialog=byId('about-dialog') as HTMLDialogElement;
 const aboutButton=byId('about');
 aboutButton.onclick=()=>aboutDialog.showModal();
 aboutDialog.addEventListener('close',()=>aboutButton.focus({preventScroll:true}));
+const satelliteKey=document.documentElement.dataset.yandexKey;
 mapButton('about');
+if(satelliteKey){mapButton('satellite-layer');byId('satellite-help').hidden=false;}
 mapButton('trip-settings');
 L.control.zoom({position:'topright',zoomInTitle:'Приблизить',zoomOutTitle:'Отдалить'}).addTo(map);
 mapButton('locate');
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:18,keepBuffer:4,updateWhenIdle:true,updateWhenZooming:false,className:'route-basemap',attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+const osmBasemap=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:18,keepBuffer:4,updateWhenIdle:true,updateWhenZooming:false,className:'route-basemap',attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
 type MapMode='water'|'road'|'marks'|'tracks';
 let mapMode:MapMode|null=null;
 let placingRoutePoint=false;
@@ -917,3 +919,5 @@ if(!location.hash){
  paintPointSelection();
 }
 void openShared();
+
+if(satelliteKey)bindSatelliteLayer(satelliteKey,map,osmBasemap);

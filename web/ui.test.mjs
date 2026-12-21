@@ -55,7 +55,7 @@ const testServer=createServer(async(req,res)=>{
 });
 if(!pageURL){
  await new Promise(r=>testServer.listen(0,'127.0.0.1',r));
- pageURL='http://127.0.0.1:'+testServer.address().port+'/';
+ pageURL='http://'+(process.env.UI_SATELLITE==='1'?'localhost':'127.0.0.1')+':'+testServer.address().port+'/';
 }
 const profile=await mkdtemp(join(tmpdir(),'povode-ui-'));
 const browser=spawn(chrome,['--headless=new',...(process.platform==='linux'?['--no-sandbox']:[]),'--disable-gpu','--disable-background-networking','--disable-extensions','--no-first-run','--remote-debugging-port=0','--host-resolver-rules=MAP tile.openstreetmap.org ~NOTFOUND','--user-data-dir='+profile,'about:blank'],{windowsHide:true,stdio:'ignore'});
@@ -71,6 +71,19 @@ try{
   let sharedGets=0, routeGets=0;
   const calls=new Map();
   sock.onmessage=e=>{const o=JSON.parse(e.data);calls.get(o.id)?.(o);if(o.method==="Network.requestWillBeSent"){const p=new URL(o.params.request.url).pathname;if(p.startsWith("/api/shared/"))sharedGets++;if(p==="/api/route")routeGets++}};
+  const satelliteResponses=new Set();
+  let satelliteImages=0;
+  if(process.env.UI_SATELLITE_LIVE==='1'){
+   const onMessage=sock.onmessage;
+   sock.onmessage=e=>{
+    onMessage(e);
+    const {method,params}=JSON.parse(e.data);
+    if(method==='Network.responseReceived'){
+     const r=params.response,u=new URL(r.url);
+     if((r.status===200||r.status===304)&&r.mimeType.startsWith('image/')&&/(^|[.])yandex[.](ru|net|com)$/.test(u.hostname)&&/tile|satellite|core-sat/.test(u.hostname+u.pathname))satelliteResponses.add(params.requestId);
+    }else if(method==='Network.loadingFinished'&&satelliteResponses.delete(params.requestId))satelliteImages++;
+   };
+  }
   const rpc=(method,params={})=>new Promise((ok,no)=>{
    const id=++seq;const t=setTimeout(()=>{calls.delete(id);no(Error('Timed out: '+method))},10000);
    calls.set(id,o=>{clearTimeout(t);calls.delete(id);o.error?no(Error(o.error.message)):ok(o.result)});
@@ -108,6 +121,95 @@ try{
    await rpc('Emulation.setTouchEmulationEnabled',{enabled:mobile});
    await rpc('Page.navigate',{url:pageURL});
    await until('typeof map !== "undefined" && !!document.querySelector(".leaflet-control-zoom-in")');
+   if(process.env.UI_SATELLITE_LIVE==='1'){
+    assert.equal(await run("typeof ymaps==='undefined' && !byId('satellite-layer').hidden && !document.querySelector('#satellite-key')"),true);
+    if(new URL(pageURL).hash==="#r=satellitePreview")await until("!!snapshot && mapMarks.length===1 && tracks.length===1");
+    const hadSnapshot=await run("!!snapshot");
+    assert.equal(await run("byId('about').getBoundingClientRect().bottom<byId('satellite-layer').getBoundingClientRect().top && byId('satellite-layer').getBoundingClientRect().bottom<byId('trip-settings').getBoundingClientRect().top"),true,"layer is second under Info");
+    const priorSatelliteImages=satelliteImages;
+    await tap('#satellite-layer',mobile);
+    for(let i=0;i<100;i++){
+     if(await run("byId('satellite-layer').getAttribute('aria-pressed')==='true' || byId('satellite-status').textContent.includes('не загрузился')"))break;
+     await wait(150);
+    }
+    assert.equal(await run("byId('satellite-layer').getAttribute('aria-pressed')==='true' && !byId('map').inert"),true,'Yandex SDK initialized on localhost with the configured browser key');
+    for(let i=0;i<100&&satelliteImages===priorSatelliteImages;i++)await wait(150);
+    assert.ok(satelliteImages>priorSatelliteImages,'Yandex satellite image downloaded successfully');
+    const check=await run(`(()=>{
+     const c=[55.81,49.02], z=12, a=map.options.crs.latLngToPoint(L.latLng(c),z),b=ymaps.projection.wgs84Mercator.toGlobalPixels(c,z);
+     const controls=['#about','#trip-settings','#locate','#quick-water','#quick-road','#quick-marks','#quick-tracks',...(!byId('share').hidden?['#share']:[]),'.leaflet-control-zoom-in','.leaflet-control-zoom-out'];
+     return {projectionError:Math.hypot(a.x-b[0],a.y-b[1]),missing:controls.filter(sel=>{
+      const e=document.querySelector(sel),r=e.getBoundingClientRect();
+      return !r.width||!r.height||!e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+     }),backgroundHit:document.elementFromPoint(innerWidth/2,85)?.className.toString().slice(0,120),attribution:[...byId('satellite-map').querySelectorAll('a')].filter(e=>e.getBoundingClientRect().width>0).map(e=>({label:e.textContent?.trim().slice(0,80),hit:e.contains(document.elementFromPoint(e.getBoundingClientRect().x+2,e.getBoundingClientRect().y+2))}))}
+    })()`);
+    console.log(width+'x'+height+' live diagnostic: '+JSON.stringify(check));
+    assert.ok(check.projectionError<1,'same ellipsoidal pixel projection');
+    assert.deepEqual(check.missing,[],'all existing controls visible and clickable');
+    await tap('#trip-settings',mobile);
+    await until("tripDialog.open");
+    await run("tripDialog.close()");
+    await tap('#quick-tracks',mobile);
+    await until("trackDrawingArmed");
+    const count=await run('tracks.length');
+    const tapMap=async(x,y)=>{
+     if(mobile){
+      await rpc('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+      await rpc('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+     }else for(const type of ['mousePressed','mouseReleased'])await rpc('Input.dispatchMouseEvent',{type,x,y,button:'left',clickCount:1});
+    };
+    await tapMap(Math.round(width/2),80);
+    await until("drawingTrack?.parts[0]?.length===1");
+    await tapMap(Math.round(width/2+30),125);
+    await until("drawingTrack?.parts[0]?.length===2");
+    await tap('#track-draw',mobile);
+    await until("!trackDrawingArmed");
+    assert.equal(await run('tracks.length'),count+1);
+    await tap('#satellite-layer',mobile);
+    await until("byId('satellite-view').hidden && !byId('map').inert");
+    assert.equal(await run("!!snapshot"),hadSnapshot);
+    assert.equal(await run('tracks.length'),count+1);
+    console.log(width+'x'+height+': live images, original tools, drawing and persistence across toggle OK');
+    continue;
+   }
+   if(process.env.UI_SATELLITE==='1'){
+    assert.equal(await run("!byId('satellite-layer').hidden && !window.ymaps"),true);
+    assert.equal(await run("byId('about').getBoundingClientRect().bottom<byId('satellite-layer').getBoundingClientRect().top && byId('satellite-layer').getBoundingClientRect().bottom<byId('trip-settings').getBoundingClientRect().top"),true);
+    await run(`(()=>{
+     window.satLog=[];window.satFailure=true;
+     window.ymaps={
+      ready:(done,fail)=>satFailure?fail():done(),
+      Map:class {
+       constructor(el,state,options){satLog.push(['map',state,options,el.clientWidth,el.clientHeight]);this.center=state.center;this.zoom=state.zoom;window.satInstance=this;this.container={fitToViewport(){}}}
+       getCenter(){return this.center} getZoom(){return this.zoom}
+       setCenter(c,z){this.center=c;this.zoom=z;return Promise.resolve()}
+       destroy(){satLog.push(['destroy'])}
+      }
+     };
+     point('a',{lat:55.81,lng:49.02});
+     window.satBefore=[location.href,map.getCenter(),map.getZoom(),mapMode,pins.a];
+    })()`);
+    await tap('#satellite-layer',mobile);
+    await until("byId('satellite-status').textContent.includes('OSM') && byId('satellite-view').hidden && map.hasLayer(osmBasemap)");
+    await run("window.satFailure=false");
+    await tap('#satellite-layer',mobile);
+    await until("byId('satellite-layer').getAttribute('aria-pressed')==='true' && !map.hasLayer(osmBasemap)");
+    const rendered=await run('satLog');
+    assert.equal(rendered[0][1].type,'yandex#satellite');
+    assert.equal(rendered[0][2].suppressMapOpenBlock,false);
+    assert.deepEqual(rendered[0].slice(3),[width,height]);
+    assert.equal(await run("map.options.crs===L.CRS.EPSG3395 && pins.a===satBefore[4] && !byId('map').inert && getComputedStyle(document.querySelector('.panel')).visibility==='visible'"),true);
+    await tap('#trip-settings',mobile);
+    await until("tripDialog.open");
+    await run("tripDialog.close()");
+    await run("void map.setView([56.5,50],12,{animate:false})");
+    await until("satInstance.center[0]===56.5 && satInstance.zoom===12");
+    await tap('#satellite-layer',mobile);
+    await until("byId('satellite-view').hidden && map.hasLayer(osmBasemap) && satLog.at(-1)[0]==='destroy'");
+    assert.equal(await run("map.options.crs===L.CRS.EPSG3857 && map.getCenter().equals(L.latLng(56.5,50)) && map.getZoom()===12 && mapMode===satBefore[3] && pins.a===satBefore[4]"),true);
+    console.log(width+'x'+height+': satellite changes projection, keeps editing layers and controls, syncs viewport, failure fallback OK');
+    continue;
+   }
    assert.equal(await run("document.querySelector('.brand,.fine')===null"),true);
    assert.deepEqual(await run("[...byId('route-details').querySelectorAll(':scope > section')].map(e=>e.id)"),['water-panel','road-panel','fuel-total','marks-controls','tracks-panel'],'routes and calculations precede the marks and tracks sections');
    assert.equal(await run("document.querySelector('#status').textContent"),'');

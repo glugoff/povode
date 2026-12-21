@@ -12,3 +12,5 @@
 [Деплой, перенос и откат](deploy/README.md). Для сборки интерфейса: `npm ci` и `npm run build`. Для проверки шлюза: `go test ./cmd/water-distance`. Экспорт бинарного индекса и подготовка атласа находятся в `experiments/whole-basin/`.
 
 Данные карты: © [участники OpenStreetMap](https://www.openstreetmap.org/copyright), [Geofabrik](https://download.geofabrik.de/russia.html). Границы водосборов: [HydroBASINS](https://www.hydrosheds.org/products/hydrobasins).
+
+Спутниковый слой — официальный JavaScript API Яндекс Карт 2.1. Для сборки со слоем задайте в локальном окружении POVODE_YANDEX_KEY (браузерный ключ с ограничением на домен). При сборке без ключа слой скрыт. Ключ не хранится в исходниках; снимки загружаются напрямую в браузер через API.
