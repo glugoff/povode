@@ -125,7 +125,7 @@ try{
     assert.equal(await run("typeof ymaps==='undefined' && !byId('satellite-layer').hidden && !document.querySelector('#satellite-key')"),true);
     if(new URL(pageURL).hash==="#r=satellitePreview")await until("!!snapshot && mapMarks.length===1 && tracks.length===1");
     const hadSnapshot=await run("!!snapshot");
-    assert.equal(await run("byId('about').getBoundingClientRect().bottom<byId('satellite-layer').getBoundingClientRect().top && byId('satellite-layer').getBoundingClientRect().bottom<byId('trip-settings').getBoundingClientRect().top"),true,"layer is second under Info");
+    assert.equal(await run("byId('about').getBoundingClientRect().bottom<byId('trip-settings').getBoundingClientRect().top && byId('trip-settings').getBoundingClientRect().bottom<byId('satellite-layer').getBoundingClientRect().top && byId('satellite-layer').getBoundingClientRect().bottom<document.querySelector('.leaflet-control-zoom-in').getBoundingClientRect().top"),true,"layer is third under Settings");
     const priorSatelliteImages=satelliteImages;
     await tap('#satellite-layer',mobile);
     for(let i=0;i<100;i++){
@@ -174,7 +174,7 @@ try{
    }
    if(process.env.UI_SATELLITE==='1'){
     assert.equal(await run("!byId('satellite-layer').hidden && !window.ymaps"),true);
-    assert.equal(await run("byId('about').getBoundingClientRect().bottom<byId('satellite-layer').getBoundingClientRect().top && byId('satellite-layer').getBoundingClientRect().bottom<byId('trip-settings').getBoundingClientRect().top"),true);
+    assert.equal(await run("byId('about').getBoundingClientRect().bottom<byId('trip-settings').getBoundingClientRect().top && byId('trip-settings').getBoundingClientRect().bottom<byId('satellite-layer').getBoundingClientRect().top && byId('satellite-layer').getBoundingClientRect().bottom<document.querySelector('.leaflet-control-zoom-in').getBoundingClientRect().top"),true);
     await run(`(()=>{
      window.satLog=[];window.satFailure=true;
      window.ymaps={
