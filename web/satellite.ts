@@ -48,7 +48,7 @@ function bindSatelliteLayer(key:string,map:any,osmBasemap:any){
  let phase:'osm'|'loading'|'satellite'='osm';
  let revision=0,instance:YandexSatelliteMap|null=null,frame=0,noticeTimer=0;
  const normalCRS=map.options.crs,normalZoomAnimation=map._zoomAnimated;
- let lastView='';
+ let lastView='',projectionChanging=false;
  function setPhase(next:typeof phase){
   phase=next;button.dataset.active=String(next==='satellite');
   button.setAttribute('aria-pressed',String(next==='satellite'));
@@ -64,8 +64,10 @@ function bindSatelliteLayer(key:string,map:any,osmBasemap:any){
  function changeCRS(crs:any,animated:boolean){
   map.stop();
   const center=map.getCenter(),zoom=map.getZoom();
-  map.options.crs=crs;map._zoomAnimated=animated;
-  map.setView(center,zoom,{reset:true,animate:false});
+  projectionChanging=true;
+  try{map.options.crs=crs;map._zoomAnimated=animated;
+   map.setView(center,zoom,{reset:true,animate:false});
+  }finally{projectionChanging=false}
  }
  function sync(){
   if(!instance||phase!=='satellite')return;
@@ -91,8 +93,9 @@ function bindSatelliteLayer(key:string,map:any,osmBasemap:any){
   }
  }
  setPhase('osm');
- button.onclick=async()=>{
-  if(phase!=='osm'){returnToOSM();return}
+ async function setEnabled(enabled:boolean){
+  if(!enabled){if(phase!=='osm')returnToOSM();return}
+  if(phase!=='osm')return;
   const current=++revision;setPhase('loading');message('Загружаю спутник…');
   try{
    const api=await loadSatelliteAPI(key);
@@ -111,5 +114,7 @@ function bindSatelliteLayer(key:string,map:any,osmBasemap:any){
    if(revision!==current)return;
    returnToOSM();message('Спутник не загрузился. Карта OSM осталась открыта.',true);
   }
- };
+ }
+ button.onclick=()=>void setEnabled(phase==='osm');
+ return {setEnabled,isSelected:()=>phase!=='osm',isChangingProjection:()=>projectionChanging};
 }

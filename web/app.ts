@@ -710,6 +710,7 @@ function writeTripParams(params:URLSearchParams,preferences:TripPreferences,pric
 }
 function tripLinkParams(){
  const params=new URLSearchParams();
+ if(satelliteLayer?.isSelected())params.set('satellite','1');
  writeTripParams(params,appliedTrip,appliedFuelPrice,appliedDouble);
  writeTripParams(params,appliedRoadTrip,appliedRoadFuelPrice,appliedRoadDouble,'road');
  if(roadEnabled){
@@ -837,6 +838,7 @@ async function openShared(){
  const params=new URLSearchParams(location.hash.slice(1));
  if(!params.has('r')){
   if(params.get('roads')==='1')restoreMapOptions(params);
+  if(params.get('satellite')==='1')void satelliteLayer?.setEnabled(true);
   return;
  }
  const id=params.get('r');
@@ -865,7 +867,7 @@ async function openShared(){
   const openingHash=location.hash;
   const openingView={center:map.getCenter(),zoom:map.getZoom()};
   let viewChanged=false;
-  const stopRefit=()=>{viewChanged=true};
+  const stopRefit=()=>{if(!satelliteLayer?.isChangingProjection()){viewChanged=true;map.off('movestart zoomstart',stopRefit)}};
   restoreMapOptions(options,()=>{
    map.off('movestart zoomstart',stopRefit);
    if(!viewChanged&&location.hash===openingHash&&map.getZoom()===openingView.zoom&&map.getCenter().equals(openingView.center))fitSharedScene();
@@ -879,7 +881,8 @@ async function openShared(){
   if(short)savedLink={options:options.toString(),url};
   fitSharedScene();
   openingView.center=map.getCenter();openingView.zoom=map.getZoom();
-  if(roadPending)map.once('movestart zoomstart',stopRefit);
+  if(roadPending)map.on('movestart zoomstart',stopRefit);
+  if(options.get('satellite')==='1')void satelliteLayer?.setEnabled(true);
  }catch(e){if(pending===current&&!current.signal.aborted)statusEl.textContent=e instanceof Error?e.message:'Не удалось открыть маршрут.'}
  finally{if(pending===current)pending=null}
 }
@@ -918,6 +921,5 @@ if(!location.hash){
 }else{
  paintPointSelection();
 }
+const satelliteLayer=satelliteKey?bindSatelliteLayer(satelliteKey,map,osmBasemap):null;
 void openShared();
-
-if(satelliteKey)bindSatelliteLayer(satelliteKey,map,osmBasemap);

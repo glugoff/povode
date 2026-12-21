@@ -165,6 +165,21 @@ try{
     await tap('#track-draw',mobile);
     await until("!trackDrawingArmed");
     assert.equal(await run('tracks.length'),count+1);
+    if(process.env.UI_SATELLITE_SHARE==='1'){
+     await run("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{write:async i=>{window.satLink=await (await i[0].getType('text/plain')).text()}}});true");
+     await tap('#share',mobile);
+     await until("!!window.satLink && !byId('share').hasAttribute('aria-busy')");
+     const link=await run('satLink');
+     assert.match(link,shortPattern);
+     assert.equal((await optionsFor(link)).get('satellite'),'1');
+     const prior=satelliteImages;
+     await rpc('Page.navigate',{url:'about:blank'});
+     await rpc('Page.navigate',{url:link});
+     await until("typeof tracks!=='undefined' && tracks.length>0 && byId('satellite-layer').dataset.active==='true'");
+     for(let i=0;i<100&&satelliteImages===prior;i++)await wait(150);
+     assert.ok(satelliteImages>prior,'shared link loads actual satellite images');
+     console.log(width+'x'+height+': public short share reopens with satellite automatically');
+    }
     await tap('#satellite-layer',mobile);
     await until("byId('satellite-view').hidden && !byId('map').inert");
     assert.equal(await run("!!snapshot"),hadSnapshot);
@@ -207,7 +222,35 @@ try{
     await tap('#satellite-layer',mobile);
     await until("byId('satellite-view').hidden && map.hasLayer(osmBasemap) && satLog.at(-1)[0]==='destroy'");
     assert.equal(await run("map.options.crs===L.CRS.EPSG3857 && map.getCenter().equals(L.latLng(56.5,50)) && map.getZoom()===12 && mapMode===satBefore[3] && pins.a===satBefore[4]"),true);
-    console.log(width+'x'+height+': satellite changes projection, keeps editing layers and controls, syncs viewport, failure fallback OK');
+    await run("drawSnapshot({a:[55.81,49.02],b:[55.82,49.03],route:[[55.81,49.02],[55.82,49.03]],distanceM:2000,locks:[]});true");
+    const save=async()=>{
+     await run("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{write:async i=>{window.satLink=await (await i[0].getType('text/plain')).text()}}});window.satLink='';true");
+     await tap('#share',mobile);
+     await until("!!window.satLink && !byId('share').hasAttribute('aria-busy')");
+     return run('satLink');
+    };
+    const osmLink=await save();
+    assert.match(osmLink,shortPattern);
+    assert.equal((await optionsFor(osmLink)).has('satellite'),false);
+    await tap('#satellite-layer',mobile);
+    await until("byId('satellite-layer').dataset.active==='true'");
+    const satelliteLink=await save();
+    assert.match(satelliteLink,shortPattern);
+    assert.notEqual(satelliteLink,osmLink);
+    assert.equal((await optionsFor(satelliteLink)).get('satellite'),'1');
+    assert.equal(await save(),satelliteLink);
+    const stub=await rpc('Page.addScriptToEvaluateOnNewDocument',{source:"window.ymaps={ready:done=>done(),Map:class{constructor(el,state){this.center=state.center;this.zoom=state.zoom;this.container={fitToViewport(){}}}setCenter(c,z){this.center=c;this.zoom=z;return Promise.resolve()}destroy(){}}}"});
+    for(const url of [satelliteLink,osmLink]){
+     await rpc('Page.navigate',{url:'about:blank'});
+     await rpc('Page.navigate',{url});
+     await until("typeof snapshot!=='undefined' && !!snapshot && typeof satelliteLayer!=='undefined'");
+     await until("byId('satellite-layer').dataset.active==='"+String(url===satelliteLink)+"'");
+     assert.equal(await run("map.options.crs==="+(url===satelliteLink?'L.CRS.EPSG3395':'L.CRS.EPSG3857')),true);
+     assert.equal(await run("snapshot.distanceM"),2000);
+     assert.equal(await save(),url,'unchanged reopened snapshot keeps its short link');
+    }
+    await rpc('Page.removeScriptToEvaluateOnNewDocument',{identifier:stub.identifier});
+    console.log(width+'x'+height+': satellite projection, existing controls, short share round trip, legacy OSM and fallback OK');
     continue;
    }
    assert.equal(await run("document.querySelector('.brand,.fine')===null"),true);

@@ -66,6 +66,14 @@ class SharedRoutes(unittest.TestCase):
                 status, mark_share = request(value=marks_only)
                 self.assertEqual(status, 201)
                 self.assertEqual(request("/" + mark_share["id"]), (200, marks_only))
+                satellite_marks = {"options": dict(marks_only["options"], satellite="1")}
+                status, satellite_share = request(value=satellite_marks)
+                self.assertEqual(status, 201)
+                self.assertNotEqual(satellite_share["id"], mark_share["id"])
+                self.assertEqual(request("/" + satellite_share["id"]), (200, satellite_marks))
+                self.assertEqual(request(value=marks_only), (200, mark_share))
+                self.assertEqual(request(value={"options": {"satellite": "1"}})[0], 400)
+                self.assertEqual(request(value={"options": dict(marks_only["options"], satellite="0")})[0], 400)
                 hidden_marks = {"options": dict(marks_only["options"], hideMarkLabels="1")}
                 status, hidden_share = request(value=hidden_marks)
                 self.assertEqual(status, 201)
@@ -107,6 +115,7 @@ class SharedRoutes(unittest.TestCase):
                 self.assertEqual(request("/" + combined["id"]), (200, mixed))
                 self.assertEqual(request("/" + road["id"]), (200, road_only))
                 self.assertEqual(request("/" + colored_share["id"]), (200, colored))
+                self.assertEqual(request("/" + satellite_share["id"]), (200, satellite_marks))
             finally:
                 restored.shutdown()
                 restored.server_close()
